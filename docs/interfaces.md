@@ -1,4 +1,4 @@
-# 密笺移动端 1.0.2 开发接口
+# 密笺移动端 1.0.3 开发接口
 
 适用于包 fun.mijian.ime。跨端兼容契约是名片和私信字节格式。下列 Java 方法为包内开发接口。应用提供 Android 输入法服务及启动页，没有 HTTP 服务、第三方解密 Intent 或导出私钥的接口。
 
@@ -86,3 +86,7 @@ typing 偏好键包括 layout（默认 0）、smart（默认开）、fuzzy、nam
 运行 [互通脚本](../tests/interop.py) 前按 [构建指南](../README.md) 准备依赖。脚本临时生成双方身份，桌面加密、移动端解密回复、桌面解密并比对发件人。测试数据不得使用生产私钥。
 
 真机验证应覆盖冷启动、上表七组键码、切换输入框、离线读信、拒绝联系人权限和清空学习。使用模拟数据张三、老鼠、李四。选择李四两次、老鼠一次，检查 zs 命中张三、ls 优先李四。另测密信不增加学习次数。
+
+## 混输候选
+
+schemes.py 在构建时生成 mixed.tsv。MixedWords.find(input, fuzzy, smart) 匹配全拼、简拼、混输和音节交界处重字母省略。Pinyin.suggestions 仅在全拼方案调用，Panel 合并去重并复用首选项处理空格。用 tests/Spelling.java 传入 build/assets/mixed.tsv 运行回归测试。

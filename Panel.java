@@ -68,32 +68,35 @@ final class Panel extends LinearLayout {
         spell.setTextColor(0xff345bc2);
         spell.setTextSize(15);
         choices.addView(spell,-2,-1);
-        for (String name : hints.find(getContext(),data[1])) {
+        java.util.LinkedHashSet<String> words = new java.util.LinkedHashSet<>(hints.find(getContext(),data[1]));
+        java.util.List<String> mixed=Pinyin.suggestions(data[1]);
+        if (data.length>2 && data[2].length()>1 && !mixed.contains(data[2])) words.add(data[2]);
+        words.addAll(mixed);
+        for (int i=2;i<data.length;i++) words.add(data[i]);
+        firstChoice=null;
+        for (String word:words) {
+            int position=java.util.Arrays.asList(data).subList(2,data.length).indexOf(word);
+            Runnable choose=()->{
+                if (position>=0) update(-1-position);
+                else {
+                    update(0);
+                    target.insert(word);
+                    hints.remember(word);
+                }
+            };
             TextView item = new TextView(getContext());
-            item.setText(name);
-            item.setTextColor(0xff126d60);
-            item.setGravity(Gravity.CENTER);
-            item.setTextSize(20);
-            item.setPadding(dp(12),0,dp(12),0);
-            item.setOnClickListener(v -> {
-                target.insert(name);
-                hints.remember(name);
-                update(0);
-            });
-            choices.addView(item,-2,-1);
-        }
-        for (int i=2; i<data.length; i++) {
-            int index = i-2;
-            TextView item = new TextView(getContext());
-            item.setText(data[i]);
+            item.setText(word);
             item.setGravity(Gravity.CENTER);
             item.setTextSize(21);
-            item.setTextColor(index == 0 ? 0xff2451ce : 0xff121e38);
+            item.setTextColor(firstChoice==null ? 0xff2451ce : 0xff121e38);
             item.setPadding(dp(12),0,dp(12),0);
-            item.setOnClickListener(v -> update(-1-index));
+            item.setOnClickListener(v -> choose.run());
             choices.addView(item,-2,-1);
+            if (firstChoice==null) firstChoice=choose;
         }
     }
+
+    private Runnable firstChoice;
 
     private void key(LinearLayout row, String label, float weight) {
         TextView button = new TextView(getContext());
@@ -147,7 +150,8 @@ final class Panel extends LinearLayout {
                 else target.erase();
                 return;
             case "空格":
-                if (composing) update(32);
+                if (composing && firstChoice!=null) firstChoice.run();
+                else if (composing) update(32);
                 else target.insert(" ");
                 return;
             case "回车":
@@ -169,7 +173,8 @@ final class Panel extends LinearLayout {
                 char c = key.charAt(0);
                 if (chinese && !numbers && !upper && ((c>='a' && c<='z') || c==';')) update(c);
                 else {
-                    if (composing) update(32);
+                    if (composing && firstChoice!=null) firstChoice.run();
+                    else if (composing) update(32);
                     if (!composing) target.insert(key);
                 }
                 return;

@@ -253,8 +253,8 @@ public class Demo extends Activity {
         } catch(Exception error) { tip("请检查密文是否完整且发给本机"); }
     }
     private void settings() {
-        String[] options={"拼音方案 · "+Pinyin.layouts[prefs.getInt("layout",0)],"模糊音 · 平翘舌、n/l、en/eng",
-            "智能拼写 · 补全与全拼纠错","通讯录姓名联想","普通输入记忆","清空输入记忆"};
+        String[] options={"拼音方案 · "+Pinyin.layouts[prefs.getInt("layout",0)],"模糊音 · 平翘舌、鼻音、n/l、f/h",
+            "智能拼写 · 简拼混输与纠错","通讯录姓名联想","普通输入记忆","清空输入记忆"};
         String[] keys={"","fuzzy","smart","names","learn",""};
         for(int i=1;i<=4;i++) options[i]+=(i==3?NameHints.enabled(this):prefs.getBoolean(keys[i],i==2))?"  ✓":"  关";
         new AlertDialog.Builder(this).setTitle("键盘设置").setItems(options,(d,i)->{

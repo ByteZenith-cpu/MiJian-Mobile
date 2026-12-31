@@ -15,7 +15,42 @@ def encode(syllable, rules):
             syllable = re.sub(pattern,replacement.replace('$',chr(92)),syllable)
     return syllable
 
+def build_shortcuts(assets):
+    conversion = {}
+    for line in (assets/'TSCharacters.txt').read_text(encoding='utf8').splitlines():
+        if not line.startswith('#') and '\t' in line:
+            key,values = line.split('\t',1)
+            if len(key)==1 and values.strip():
+                conversion[ord(key)] = values.split()[0]
+    words = {}
+    readings = {}
+    for table in ['8105','base','ext','finance']:
+        for line in (assets/(table+'.dict.yaml')).read_text(encoding='utf8').splitlines():
+            fields = line.split('\t')
+            if len(fields)<2 or line.startswith('#'):
+                continue
+            word,code = fields[:2]
+            if len(word)==1:
+                readings.setdefault(word,code)
+            elif len(code.split())==len(word):
+                words[word,code] = int(fields[2]) if len(fields)>2 and fields[2].isdigit() else 1
+    known = {word for word,code in words}
+    frequency = {}
+    for line in (assets/'essay.txt').read_text(encoding='utf8').splitlines():
+        fields=line.split()
+        if len(fields)!=2 or not fields[1].isdigit():
+            continue
+        word = fields[0].translate(conversion)
+        frequency[word] = max(frequency.get(word,0),int(fields[1]))
+        if int(fields[1])>=50 and len(word)>1 and word not in known and all(c in readings for c in word):
+            words[word,' '.join(readings[c] for c in word)] = 1
+    ranking = sorted(words,key=lambda item:frequency.get(item[0],words[item]),reverse=True)
+    with (assets/'mixed.tsv').open('w',encoding='utf8',newline='\n') as output:
+        for word,code in ranking:
+            output.write(word+'\t'+code+'\n')
+
 def generate(sdk, assets):
+    build_shortcuts(assets)
     names = {}
     for line in (assets/'8105.dict.yaml').read_text(encoding='utf8').splitlines():
         if '\t' in line:

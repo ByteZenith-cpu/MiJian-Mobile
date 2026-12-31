@@ -13,6 +13,7 @@ final class Pinyin {
     private static native boolean choose(String file,String schema);
     private static volatile String active = "";
     private static volatile boolean busy;
+    private static final MixedWords mixed = new MixedWords();
     static final String[] layouts = {"全拼","自然码双拼","小鹤双拼","微软双拼","智能 ABC 双拼","拼音加加双拼","四通双拼"};
     static String profile(Context c) {
         android.content.SharedPreferences p = c.getSharedPreferences("typing",0);
@@ -28,6 +29,7 @@ final class Pinyin {
             if (!loaded) {
                 try {
                     System.loadLibrary("ime");
+                    mixed.load(app.getAssets().open("mixed.tsv"));
                     root.mkdirs();
                     if (!new File(root,"ready").exists()) {
                         for (String name : app.getAssets().list("")) {
@@ -64,6 +66,11 @@ final class Pinyin {
 
     static synchronized String[] press(int code) {
         return busy || !loaded ? new String[2] : step(code);
+    }
+    static java.util.List<String> suggestions(String input) {
+        if (!active.startsWith("mj0")) return java.util.Collections.emptyList();
+        int flags=active.charAt(3)-'0';
+        return mixed.find(input,(flags&1)!=0,(flags&2)!=0);
     }
     static void clear() { press(0); }
 }
