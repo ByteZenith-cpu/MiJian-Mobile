@@ -46,7 +46,7 @@ public class Keyboard extends InputMethodService {
         if (panel != null) panel.reset(info);
     }
     @Override public void onFinishInputView(boolean finishing) {
-        if (panel != null) panel.reset(null);
+        if (panel != null) panel.finish();
         Pinyin.clear();
         super.onFinishInputView(finishing);
     }

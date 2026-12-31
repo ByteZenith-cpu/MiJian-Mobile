@@ -1,6 +1,14 @@
 #include <jni.h>
 #include "rime_api.h"
 
+// ART searches dependencies for JNI_OnLoad. Trime's entry point requires
+// its own Java classes, while this bridge only uses the Rime C API.
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    return JNI_VERSION_1_6;
+}
+
+JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *vm, void *reserved) {}
+
 static RimeApi *api;
 static RimeSessionId session;
 
@@ -18,7 +26,17 @@ JNIEXPORT jboolean JNICALL Java_fun_mijian_ime_Pinyin_start(JNIEnv *env, jclass 
     (*env)->ReleaseStringUTFChars(env, path, dir);
     if (api->start_maintenance(False)) api->join_maintenance_thread();
     session = api->create_session();
-    return session && api->select_schema(session, "luna_pinyin_simp");
+    return session != 0;
+}
+
+JNIEXPORT jboolean JNICALL Java_fun_mijian_ime_Pinyin_choose(JNIEnv *env, jclass type, jstring file, jstring schema) {
+    const char *path = (*env)->GetStringUTFChars(env, file, NULL);
+    const char *name = (*env)->GetStringUTFChars(env, schema, NULL);
+    Bool ok = api->deploy_schema(path) && api->select_schema(session, name);
+    if (ok) api->set_option(session, "simplification", True);
+    (*env)->ReleaseStringUTFChars(env, schema, name);
+    (*env)->ReleaseStringUTFChars(env, file, path);
+    return ok;
 }
 
 static void put(JNIEnv *env, jobjectArray result, int index, const char *text) {

@@ -52,6 +52,11 @@ final class SecureBar extends LinearLayout implements Panel.Target {
         panel.reset(info);
         refresh();
     }
+    void finish() {
+        draft.setLength(0);
+        panel.finish();
+        refresh();
+    }
     private void refresh() {
         reading = false;
         menu.removeAllViews();
@@ -61,7 +66,7 @@ final class SecureBar extends LinearLayout implements Panel.Target {
         action(privateMode ? "密信 ▾" : "普通 ▾",() -> {
             if (draft.length()>0) { tip("请先加密或清空草稿"); return; }
             privateMode = !privateMode;
-            panel.reset(null);
+            panel.ordinary(!privateMode);
             refresh();
         });
         if (privateMode) action(recipient.isEmpty() ? "选联系人" : identity.name(recipient)+" ▾",this::choose);

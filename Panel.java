@@ -15,6 +15,14 @@ final class Panel extends LinearLayout {
     private final LinearLayout choices;
     private final HorizontalScrollView strip;
     private boolean chinese = true, numbers, upper, composing;
+    private final NameHints hints = new NameHints();
+    private int layout;
+    private boolean sensitive=true;
+    void ordinary(boolean ordinary) {
+        hints.load(getContext(),sensitive,ordinary);
+        update(0);
+    }
+    void finish() { hints.clear(); update(0); }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     Panel(Context context, Target target) {
@@ -27,7 +35,7 @@ final class Panel extends LinearLayout {
         strip = new HorizontalScrollView(context);
         strip.addView(choices);
         addView(strip,new LayoutParams(-1,dp(46)));
-        reset(null);
+        drawKeys();
     }
 
     void reset(EditorInfo info) {
@@ -35,6 +43,10 @@ final class Panel extends LinearLayout {
         int variation = info == null ? 0 : info.inputType & 4080;
         numbers = kind == 2 || kind == 3;
         chinese = !numbers && variation != 128 && variation != 144 && variation != 224 && variation != 32;
+        layout = getContext().getSharedPreferences("typing",0).getInt("layout",0);
+        sensitive=info==null || kind!=1 || variation==128 || variation==144 || variation==224 ||
+            (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;
+        ordinary(false);
         upper = false;
         update(0);
         drawKeys();
@@ -42,17 +54,34 @@ final class Panel extends LinearLayout {
 
     private void update(int code) {
         String[] data = Pinyin.press(code);
-        if (data[0] != null) target.insert(data[0]);
+        if (data[0] != null) {
+            target.insert(data[0]);
+            hints.remember(data[0]);
+        }
         composing = data[1] != null && !data[1].isEmpty();
         choices.removeAllViews();
         strip.scrollTo(0,0);
         TextView spell = new TextView(getContext());
-        spell.setText(composing ? data[1] : "密笺   ·   " + (chinese ? "离线拼音" : "ABC"));
+        spell.setText(composing ? data[1] : "密笺   ·   " + (chinese ? Pinyin.layouts[layout] : "ABC"));
         spell.setGravity(Gravity.CENTER);
         spell.setPadding(dp(10),0,dp(10),0);
         spell.setTextColor(0xff345bc2);
         spell.setTextSize(15);
         choices.addView(spell,-2,-1);
+        for (String name : hints.find(getContext(),data[1])) {
+            TextView item = new TextView(getContext());
+            item.setText(name);
+            item.setTextColor(0xff126d60);
+            item.setGravity(Gravity.CENTER);
+            item.setTextSize(20);
+            item.setPadding(dp(12),0,dp(12),0);
+            item.setOnClickListener(v -> {
+                target.insert(name);
+                hints.remember(name);
+                update(0);
+            });
+            choices.addView(item,-2,-1);
+        }
         for (int i=2; i<data.length; i++) {
             int index = i-2;
             TextView item = new TextView(getContext());
@@ -95,7 +124,7 @@ final class Panel extends LinearLayout {
             if (i==3) {
                 key(row,numbers ? "ABC" : "123",1.5f);
                 key(row,chinese ? "中" : "英",1.3f);
-                key(row,chinese ? "，" : ",",1);
+                key(row,chinese && !numbers && (layout==3 || layout==6) ? ";" : chinese ? "，" : ",",1);
                 key(row,"空格",4);
                 key(row,chinese ? "。" : ".",1);
                 key(row,"回车",1.7f);
@@ -138,7 +167,7 @@ final class Panel extends LinearLayout {
                 break;
             default:
                 char c = key.charAt(0);
-                if (chinese && !numbers && !upper && c>='a' && c<='z') update(c);
+                if (chinese && !numbers && !upper && ((c>='a' && c<='z') || c==';')) update(c);
                 else {
                     if (composing) update(32);
                     if (!composing) target.insert(key);

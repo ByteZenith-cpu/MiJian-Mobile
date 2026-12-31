@@ -10,16 +10,24 @@ final class Pinyin {
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static volatile boolean loaded;
     private static native boolean start(String folder);
+    private static native boolean choose(String file,String schema);
+    private static volatile String active = "";
+    private static volatile boolean busy;
+    static final String[] layouts = {"全拼","自然码双拼","小鹤双拼","微软双拼","智能 ABC 双拼","拼音加加双拼","四通双拼"};
+    static String profile(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("typing",0);
+        return "mj"+p.getInt("layout",0)+((p.getBoolean("fuzzy",false)?1:0)+(p.getBoolean("smart",true)?2:0));
+    }
     private static native String[] step(int code);
     interface Ready { void accept(boolean ready); }
 
     static void prepare(Context context, Ready callback) {
         Context app = context.getApplicationContext();
         worker.execute(() -> {
+            File root = new File(app.getFilesDir(), "profiles101b");
             if (!loaded) {
                 try {
                     System.loadLibrary("ime");
-                    File root = new File(app.getFilesDir(), "rime100");
                     root.mkdirs();
                     if (!new File(root,"ready").exists()) {
                         for (String name : app.getAssets().list("")) {
@@ -42,10 +50,20 @@ final class Pinyin {
                     android.util.Log.e("MiJianIME","Engine initialization",error);
                 }
             }
-            new Handler(Looper.getMainLooper()).post(() -> callback.accept(loaded));
+            String desired = profile(app);
+            if (loaded && !desired.equals(active)) {
+                synchronized (Pinyin.class) { busy = true; }
+                try {
+                    if (choose(new File(root,desired+".schema.yaml").getPath(),desired)) active=desired;
+                } finally { busy=false; }
+            }
+            boolean ready = loaded && desired.equals(active);
+            new Handler(Looper.getMainLooper()).post(() -> callback.accept(ready));
         });
     }
 
-    static String[] press(int code) { return step(code); }
-    static void clear() { if (loaded) step(0); }
+    static synchronized String[] press(int code) {
+        return busy || !loaded ? new String[2] : step(code);
+    }
+    static void clear() { press(0); }
 }

@@ -1,0 +1,86 @@
+# 密笺移动端 1.0.1 开发接口
+
+适用于包 fun.mijian.ime。跨端兼容契约是名片和私信字节格式。下列 Java 方法为包内开发接口。应用提供 Android 输入法服务及启动页，没有 HTTP 服务、第三方解密 Intent 或导出私钥的接口。
+
+## 修改入口
+
+| 任务 | 实现 | 调用方向与边界 |
+|---|---|---|
+| 首页、名片、设置 | [Demo.java](../Demo.java) | Activity 持有界面状态，调用 Identity、Mail 与 Pinyin。试打区由当前系统输入法处理 |
+| 宿主输入框 | [Keyboard.java](../Keyboard.java) | InputMethodService 管理生命周期，只有 Android 绑定输入法服务的权限 BIND_INPUT_METHOD 可绑定 |
+| 明文、密文分流 | [SecureBar.java](../SecureBar.java) | 实现 Panel.Target，普通模式调用宿主，密信模式写入内存草稿 |
+| 按键与候选 | [Panel.java](../Panel.java) | 调用 Pinyin 与 NameHints，只向 Target 交付已选文本和删除动作 |
+| 拼音方案 | [schemes.py](../schemes.py)、[Pinyin.java](../Pinyin.java)、[bridge.c](../bridge.c) | 构建期生成配置，运行期选择方案，JNI 持有 Rime 会话 |
+| 联系人姓名与记忆 | [NameHints.java](../NameHints.java) | 只给当前候选栏提供建议，不修改收件人 |
+| 身份和密笺通讯录 | [Identity.java](../Identity.java) | 管理本机密钥、名片与选择状态 |
+| 消息编解码 | [Mail.java](../Mail.java) | 纯 Java，依赖 Bouncy Castle，支持独立运行互通测试 |
+
+## 输入与收发
+
+1. Keyboard.onCreateInputView 创建容器，异步等待 Pinyin.prepare。初始化失败显示切换入口。onStartInputView 调用 SecureBar.reset(EditorInfo)，切换输入框重置草稿，默认进入密信。
+2. Panel.Target.insert(String) 接收候选词或符号，erase() 删除一个字符。密信草稿用 Unicode 码点退格。普通模式转给 InputConnection，回车走编辑器动作。
+3. SecureBar.encrypt 要求收件人、已完成选词及非空正文。Mail.send 成功后把整条密文交给宿主。提交失败保留草稿。不要将密信正文传给 setComposingText、commitText、日志或学习词库。
+4. 读信由用户点击触发，只读取剪贴板第一条文字。先通过 Mail.read 认证，再用返回的发件人名片查找备注。已有草稿时隐藏快捷回复。
+5. onFinishInputView 调用 finish 清空输入、候选和本次姓名索引。界面重新创建时禁止自动恢复密信明文。
+
+## 消息格式与异常
+
+| 方法 | 输入和返回 |
+|---|---|
+| Mail(byte[] secret) | 32 字节 X25519 私钥。生产代码由 Identity 构造 |
+| mine() / card(byte[] key) | 返回本机或指定 32 字节公钥的 MJC1 名片 |
+| parse(String) | 接受 MJC1 名片或标准 Base64 公钥，返回 32 字节。调用方先 trim |
+| fingerprint(String) | SHA-256(公钥) 前 16 字节，以八组大写十六进制显示 |
+| send(String text, String recipient) | 返回 MJA1 密文。空白正文或超过 2986 个 UTF-8 字节失败 |
+| read(String token) | 返回 String[]，索引 0 是发件人名片，1 是原文。仅接受完整 MJA1，最长 4096 字符 |
+
+标准 Base64，发送端保留填充，不换行。以下 + 表示依顺序拼接。
+
+- MJC1. + Base64(公钥 32 字节 + SHA-256(公钥) 前 4 字节)。校验只检测录入错误，首次交换需独立核对安全码。
+- MJA1. + Base64(发件人静态公钥 32 字节 + enc 32 字节 + 密文和认证标签)。固定开销 80 字节，长度为 5 + 4 × ceil((80 + 正文字节数) / 3)。
+- HPKE Auth 模式，DHKEM(X25519, HKDF-SHA256)，HKDF-SHA256，ChaCha20-Poly1305。info 为 UTF-8 的 MJA1.，AAD 为空，无 PSK。每封信独立封装。BC seal 返回 [密文, enc]，组包时先放 enc。
+- 解析失败、认证失败或收件人不匹配时向上抛异常。UI 提示检查名片或密文，不显示部分明文。新增类型使用独立前缀，保持旧消息格式可读。
+
+## 身份与本地数据
+
+Identity(Context) 首次生成本机身份。AndroidKeyStore 别名 mijian.identity 中的 AES 密钥用于 GCM 包装私钥。identity 偏好文件保存 secret 和 iv。已存在但无法解包时应向用户报告，禁止自动重置旧身份。
+
+- contacts() 按备注返回名片列表。name(card) 缺失返回空串。selected() 缺失返回空串。
+- save(name, card) 接收已由 Mail.card(Mail.parse(value)) 规范化的名片。备注长度 1 到 20，同名不同卡拒绝；保存后自动选中。select(card) 只传入已有名片。
+- 公开名片、备注和选中状态存于应用私有偏好。删除应用数据会丢失本机身份。自动备份关闭。
+
+## 拼音引擎
+
+Pinyin.prepare(Context, Ready) 在单线程执行器准备资源，通过主线程 Ready.accept(boolean) 返回结果。切换方案后重新调用。编译时的 LAYOUTS 顺序必须与 Pinyin.layouts 及已保存的编号一致，只在末尾追加新方案。
+
+| layout | 方案 | “你好”测试键码 |
+|---|---|---|
+| 0 | 全拼 | nihao |
+| 1 | 自然码 | nihk |
+| 2 | 小鹤 | nihc |
+| 3 | 微软 | nihk |
+| 4 | 智能 ABC | nihk |
+| 5 | 拼音加加 | nihd |
+| 6 | 四通 | nihd |
+
+配置名为 mj + layout + flags。flags 位 0 开启模糊音，位 1 开启补全及全拼纠错。微软和四通需提供分号键。更新词库或配置时同步修改 Pinyin 的资源目录版本，避免复用旧 ready 标记。
+
+- JNI_OnLoad 由密笺桥接库自身导出。移除它会导致 Android 查找依赖库中同文专用的初始化逻辑，引发启动崩溃。
+- start(folder) 建立 Rime 会话。choose(file, schema) 部署方案、选择方案并开启简体。切换时禁止并发操作同一会话。
+- press(code) 传 0 清空，正数为 Rime 键值，负数为 -(候选序号 + 1)。退格 0xff08，回车 0xff0d，空格 32。
+- 返回数组 [已上屏词或 null, 拼写串或 null, 候选 0, …]。前两项可能为空。引擎切换中返回空状态。当前只展示第一页。
+
+## 姓名联想与记忆
+
+typing 偏好键包括 layout（默认 0）、smart（默认开）、fuzzy、names、learn（默认关）。
+
+- NameHints.load(context, sensitive, ordinary) 每次重建内存索引。敏感编辑器和禁止个性化学习的输入框跳过。异步回调通过 generation 丢弃旧请求。
+- 仅在开启 names 且授权 READ_CONTACTS 时查询 DISPLAY_NAME_PRIMARY。按当前方案和拼音首字母分别索引。通讯录查询结果仅在内存使用。姓名作为普通词被选中时，如果另行开启学习，也会进入记忆。
+- remember(word) 仅在普通模式并开启学习时处理。接受 2 到 6 个汉字的候选词，或 5 秒内连续选择的两个单字。learned 偏好文件以明文词语为键、次数为值，最多 500 项。关闭记忆保留已有数据，清空需单独操作。
+- find(context, spelling) 至少两个字母，精确匹配完整编码或首字母，最多返回三项，普通学习模式按次数降序。当前按单字首个读音索引，多音姓名可能匹配不准。不会根据姓名自动绑定收件人。
+
+## 回归检查
+
+运行 [互通脚本](../tests/interop.py) 前按 [构建指南](../README.md) 准备依赖。脚本临时生成双方身份，桌面加密、移动端解密回复、桌面解密并比对发件人。测试数据不得使用生产私钥。
+
+真机验证应覆盖冷启动、上表七组键码、切换输入框、离线读信、拒绝联系人权限和清空学习。使用模拟数据张三、老鼠、李四。选择李四两次、老鼠一次，检查 zs 命中张三、ls 优先李四。另测密信不增加学习次数。

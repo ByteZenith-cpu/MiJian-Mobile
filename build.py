@@ -1,5 +1,6 @@
 from pathlib import Path
 import os, subprocess, zipfile, shutil
+import schemes
 os.chdir(Path(__file__).parent)
 sdk = Path(os.environ.get('MIJIAN_SDK','../../work/sdk')).resolve()
 bc = sdk/'bcprov-jdk18on-1.87.jar'
@@ -40,6 +41,7 @@ dictionary.write_text(dictionary.read_text(encoding='utf8').replace('use_preset_
     'use_preset_vocabulary: true\nimport_tables: [base, "8105", ext, finance]'),encoding='utf8')
 (assets/'default.custom.yaml').write_text('patch:\n  schema_list: [{schema: luna_pinyin_simp}]\n  menu/page_size: 9\n')
 (assets/'luna_pinyin_simp.custom.yaml').write_text('patch:\n  translator/enable_user_dict: false\n')
+schemes.generate(sdk,assets)
 (out/'stdio.h').touch()
 (out/'jni_md.h').write_text('#define JNIEXPORT __attribute__((visibility("default")))\n#define JNIIMPORT\n#define JNICALL\ntypedef int jint; typedef signed char jbyte; typedef long long jlong;\n')
 run(sdk/'compiler/ziglang/zig.exe','cc','-target','aarch64-linux-android','-shared','-nostdlib','-ffreestanding','-fPIC','-Os','-s','-Wl,-z,max-page-size=16384','-Ibuild','-I',jdk/'include','-I',sdk,'bridge.c','-L',libs,'-lrime_jni','-o',libs/'libime.so')
@@ -50,4 +52,4 @@ with zipfile.ZipFile(out/'app.apk','a',zipfile.ZIP_DEFLATED) as apk:
     for file in [out/'classes.dex',*libs.glob('*.so')]:
         apk.write(file,file.relative_to(out))
 run(tools/'zipalign.exe','-f','4',out/'app.apk',out/'aligned.apk')
-run(tools/'apksigner.bat','sign','--ks',os.environ['MJ_KEYSTORE'],'--ks-pass','env:MJ_PASSWORD','--out','MiJian-Mobile-1.0.0.apk',out/'aligned.apk')
+run(tools/'apksigner.bat','sign','--ks',os.environ['MJ_KEYSTORE'],'--ks-pass','env:MJ_PASSWORD','--out','MiJian-Mobile-1.0.1.apk',out/'aligned.apk')
