@@ -1,6 +1,32 @@
-# 密笺移动端 1.0.8 开发接口
+# 密笺移动端 1.0.9 开发接口
 
 适用于包 fun.mijian.ime。跨端兼容契约是名片和私信字节格式。下列 Java 方法为包内开发接口。应用提供 Android 输入法服务及启动页，没有 HTTP 服务、第三方解密 Intent 或导出私钥的接口。
+
+## 1.0.4 至 1.0.9 接口变更
+
+| 引入版本 | 调用入口和行为 | 回归重点 |
+|---|---|---|
+| 1.0.4 | Panel.render → Suggestions.merge / idle；ModeMemory.reopen 管理短时模式。Keyboard.fitNavigation 计算安全区域，Target.erase 返回是否继续退格 | ni 首选你、选你联想好；松手停止；超时重开恢复普通 |
+| 1.0.5 | Pinyin.prepare 加载 english.txt；EnglishInput.choices 调用 EnglishWords.complete / next。前缀只来自本次键入 | h → hello → world，关闭联想仍可补全 |
+| 1.0.6 | EnglishInput 空闲常用词；Shift.tap / consume 管理单次大写和双击锁定。Demo 写入 typing.theme | 单击只大写下一字母，双击锁定；四种主题保留模式标识 |
+| 1.0.7 | EnglishInput.select 返回补全部分和尾随空格。Panel 保存 typing.chinese。SecureBar 通过回调请求收起 | 连选不重复空格；密码框不改语言偏好；收起不发送 |
+| 1.0.8 | Pinyin.select → JNI preedit → Suggestions.remaining，重放剩余拼音。Suggestions.completion 读取高频补全表 | niha 可选你好；选你后留 ha，补 o 选好，前缀只交付一次 |
+| 1.0.9 | KeySymbols.forKey 提供角标；CandidateBar 统一中英文候选，按需调用 Pinyin.page 并滑选 | 横滑不选词、跨行滑选、移出取消、收起保留拼写；自动读信和分组设置见下文 |
+
+## 1.0.9 候选与触摸
+
+- [KeySymbols](../KeySymbols.java) 根据字母和中英文模式返回一个字符。Q–P 对应 1–0，A–L 和 Z–M 对应符号。长按复用 Panel.tap 并消费长按事件，松手不再输入原字母。数字面板与退格独立处理。
+- [CandidateBar](../CandidateBar.java) 的 reset 清空旧回调和滑选状态。add 注册横排项，extra 只加入展开列表。按显示文字去重，保留首次注册的回调。展开时 Panel.resizeKeys 隐藏四行按键，等高面板可纵向滚动。收起不调用 Pinyin.clear。
+- 仅中文组词时展开才请求 [Pinyin.page](../Pinyin.java)。[JNI candidates](../bridge.c) 遍历最多 60 个原始候选，数组位置是 Rime 全局索引，空项跳过。缺少迭代接口时保留当前候选。选择继续调用 Pinyin.select，禁止用去重后的显示顺序代替引擎索引。
+- 短按直接选择，普通滑动交给滚动容器。长按高亮后按可见区域命中，松手只执行目标一次，移出松手或取消不选。普通和密信均走原有 Target 分流，展开与滚动不提交内容。
+
+## 1.0.9 读信与设置
+
+- Keyboard.onWindowShown 和 SecureBar.watch 在显示时刷新监听，隐藏、结束输入、熄屏或视图移除时解绑。自动检查跳过锁屏、敏感框、组词、展开候选、退格、阅读和非空密信草稿。按剪贴板时间戳抑制重复弹出。非密笺内容或认证失败静默跳过，手动读信显示错误提示。
+- [LetterClipboard](../LetterClipboard.java) 仅取首项文本，不解析 URI。只将 MJA1. 开头且不超过 4096 字符的内容交给 Mail.read。复制由用户点击触发，仅将明文正文写入剪贴板，并设置敏感标记。标记不保证其他应用无法读取。
+- 阅读区替代按键区，上下滚动，固定显示关闭、复制、回复。回复只使用经过认证的发件人名片，不添加联系人，不自动发送。对未保存发件人先核对安全码。键盘回复切入密信，首页回复使用临时 replyCard。已有写信草稿时禁止覆盖。
+- Demo.settings 显示外观与布局、拼音与候选、读信与隐私三组。保留旧 typing 偏好，新增 autoRead。设置关闭时释放偏好监听。
+- 验收覆盖长信与换行、同一密文重复打开、无关剪贴板、错误收件人、关闭自动读信、复制正文、带草稿回复、锁屏清理和设置项持久化。
 
 ## 修改入口
 
@@ -22,7 +48,7 @@ Demo.checkUpdates() 由首页「检查更新」触发，通过 ACTION_VIEW 交�
 1. Keyboard.onCreateInputView 创建容器，异步等待 Pinyin.prepare。初始化失败显示切换入口。onStartInputView 调用 SecureBar.reset(EditorInfo)，切换输入框重置草稿。ModeMemory 仅在输入法服务内存保存最近密信操作时间，首次默认普通，距上次键盘操作满 5 分钟后重新打开回普通。熄屏清除记忆。已展开时不因超时切换，避免误送明文。
 2. Panel.Target.insert(String) 接收候选词或符号，erase() 删除一个字符。密信草稿用 Unicode 码点退格。普通模式转给 InputConnection，回车走编辑器动作。
 3. SecureBar.encrypt 要求收件人、已完成选词及非空正文。Mail.send 成功后把整条密文交给宿主。提交失败保留草稿。不要将密信正文传给 setComposingText、commitText、日志或学习词库。
-4. 读信由用户点击触发，只读取剪贴板第一条文字。先通过 Mail.read 认证，再用返回的发件人名片查找备注。已有草稿时隐藏快捷回复。
+4. SecureBar.watch 在键盘可见时监听剪贴板，typing.autoRead 默认开启。手动读信始终可用。仅使用第一项文本，经 Mail.read 认证后显示。已有草稿时禁止快捷回复。
 5. onFinishInputView 调用 finish 清空输入、候选和本次姓名索引。界面重新创建时禁止自动恢复密信明文。
 
 ## 消息格式与异常
@@ -71,7 +97,7 @@ Pinyin.prepare(Context, Ready) 在单线程执行器准备资源，通过主线�
 - start(folder) 建立 Rime 会话。choose(file, schema) 部署方案、选择方案并开启简体。切换时禁止并发操作同一会话。
 - press(code) 传 0 清空，正数为 Rime 键值，负数为 -(候选序号 + 1)。退格 0xff08，回车 0xff0d，空格 32。
 - Pinyin.select 在全拼部分选词后读取 preedit，按尾部拼音长度取原始剩余键码，重放后只交付一次已选词。智能拼写开启时 suggest.tsv 的 ~ 行提供缺末字母的高频词补全。
-- 返回数组 [已上屏词或 null, 拼写串或 null, 候选 0, …]。前两项可能为空。引擎切换中返回空状态。当前只展示第一页。
+- 返回数组 [已上屏词或 null, 拼写串或 null, 候选 0, …]。前两项可能为空。引擎切换中返回空状态。常规状态取第一页，展开时按需补充候选。
 
 ## 姓名联想与记忆
 
@@ -99,7 +125,7 @@ schemes.py 在构建时生成 mixed.tsv。MixedWords.find(input, fuzzy, smart) �
 - Target.erase() 的布尔返回值表示是否允许继续尝试删除。普通模式只在退格时检查选区和光标前最多两个 UTF-16 单位，密信只操作草稿。Panel.stopDelete 撤销重复任务，切换模式、失焦或离开窗口均停止。服务处理熄屏和窗口隐藏，清理草稿与候选上下文。
 - Keyboard.fitNavigation 取根窗口导航栏和强制手势底部区域，扣除窗口已经留出的间距，旧系统使用系统窗口底部 inset。typing.bottom 默认 0，额外 0–64 dp。Demo.spacing 预览额外距离，保存后下次显示键盘应用。
 
-## 1.0.8 英文补全与键盘外观
+## 英文补全与键盘外观
 
 Shift 以系统双击间隔判断锁定，单次大写由下一字母消耗。typing.theme 按 0–3 对应默认、黑、白、灰。模式栏保留蓝粉区分。
 

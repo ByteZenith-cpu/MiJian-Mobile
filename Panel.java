@@ -12,8 +12,7 @@ final class Panel extends LinearLayout {
         boolean erase();
     }
     private final Target target;
-    private final LinearLayout choices;
-    private final HorizontalScrollView strip;
+    private final CandidateBar bar;
     private boolean chinese = true, numbers, composing;
     private final Shift shift=new Shift();
     private int theme;
@@ -44,10 +43,26 @@ final class Panel extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(0xffeaf0fa);
         setPadding(dp(2),0,dp(2),dp(6));
-        choices = new LinearLayout(context);
-        strip = new HorizontalScrollView(context);
-        strip.addView(choices);
-        addView(strip,new LayoutParams(-1,dp(46)));
+        bar=new CandidateBar(context,this::resizeKeys);
+        addView(bar,-1,-2);
+    }
+    private void resizeKeys() {
+        stopDelete();
+        for (int i=1;i<getChildCount();i++) getChildAt(i).setVisibility(bar.expanded()?GONE:VISIBLE);
+    }
+    private void resetBar(boolean more) {
+        bar.reset(theme==1 ? -1 : 0xff121e38,accent(),more ? ()->{
+            String[] words=Pinyin.page();
+            for (int i=0;i<words.length;i++) {
+                int index=i;
+                String word=words[i];
+                if (word!=null) bar.extra(word,()->select(index,word));
+            }
+        } : null);
+    }
+    private void select(int position,String word) {
+        String[] next=Pinyin.select(position,word);
+        render(next,next[0]);
     }
 
     void reset(EditorInfo info,boolean secureMode) {
@@ -75,8 +90,7 @@ final class Panel extends LinearLayout {
             hints.remember(data[0]);
         }
         composing = data[1] != null && !data[1].isEmpty();
-        choices.removeAllViews();
-        strip.scrollTo(0,0);
+        resetBar(composing);
         if (composing) {
             TextView spell = new TextView(getContext());
             spell.setText(data[1]);
@@ -84,7 +98,7 @@ final class Panel extends LinearLayout {
             spell.setPadding(dp(10),0,dp(10),0);
             spell.setTextColor(accent());
             spell.setTextSize(15);
-            choices.addView(spell,-2,-1);
+            bar.spelling(spell);
         }
         java.util.Set<String> words=new java.util.LinkedHashSet<>();
         if (composing && layout==0 && Pinyin.completion())
@@ -99,8 +113,7 @@ final class Panel extends LinearLayout {
             int position=java.util.Arrays.asList(data).subList(2,data.length).indexOf(word);
             Runnable choose=()->{
                 if (position>=0) {
-                    String[] next=Pinyin.select(position,word);
-                    render(next,next[0]);
+                    select(position,word);
                 }
                 else {
                     Pinyin.clear();
@@ -109,44 +122,50 @@ final class Panel extends LinearLayout {
                     render(new String[2],word);
                 }
             };
-            addChoice(word,choose,firstChoice==null);
+            bar.add(word,choose);
             if (firstChoice==null) firstChoice=choose;
         }
-    }
-
-    private void addChoice(String word,Runnable choose,boolean first) {
-        TextView item = new TextView(getContext());
-        item.setText(word);
-        item.setGravity(Gravity.CENTER);
-        item.setTextSize(21);
-        item.setTextColor(first ? accent() : theme==1 ? -1 : 0xff121e38);
-        item.setPadding(dp(12),0,dp(12),0);
-        item.setOnClickListener(v -> choose.run());
-        choices.addView(item,-2,-1);
     }
 
     private final EnglishInput english=new EnglishInput();
     private boolean useEnglish() { return !chinese && !numbers && !sensitive; }
     private void showEnglish() {
-        choices.removeAllViews();
-        strip.scrollTo(0,0);
+        resetBar(false);
         firstChoice=null;
         boolean predict=getContext().getSharedPreferences("typing",0).getBoolean("predict",true);
         for (String candidate:english.choices(Pinyin.english,predict)) {
             String word=english.display(candidate,shift);
-            addChoice(word,()->{
+            bar.add(word,()->{
                 String suffix=english.select(word);
                 if (shift.consume()) drawKeys();
                 if (!suffix.isEmpty()) target.insert(suffix);
                 showEnglish();
-            },choices.getChildCount()==0);
+            });
         }
     }
 
     private Runnable firstChoice;
 
     private void key(LinearLayout row, String label, float weight) {
-        TextView button = new TextView(getContext());
+        String alt=numbers ? null : KeySymbols.forKey(label,chinese);
+        TextView button = new TextView(getContext()) {
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                if (alt==null) return;
+                android.graphics.Paint p=getPaint();
+                float size=p.getTextSize();
+                int color=p.getColor();
+                p.setTextSize(dp(10));
+                p.setColor(theme==1 ? 0xffc3c6ce : 0xff536075);
+                canvas.drawText(alt,getWidth()-dp(3)-p.measureText(alt),dp(10),p);
+                p.setTextSize(size);
+                p.setColor(color);
+            }
+        };
+        if (alt!=null) {
+            button.setPadding(0,dp(5),0,0);
+            button.setOnLongClickListener(v->{ tap(alt); return true; });
+        }
         button.setGravity(Gravity.CENTER);
         button.setText(label.equals("⇧") && shift.locked ? "⇪" : label);
         boolean accent = label.equals("回车") || (label.equals("⇧") && shift.active);
@@ -218,7 +237,7 @@ final class Panel extends LinearLayout {
     @Override protected void onDetachedFromWindow() { stopDelete(); super.onDetachedFromWindow(); }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (!focus) stopDelete();
+        if (!focus) { stopDelete(); bar.cancelSlide(); }
     }
     private void drawKeys() {
         stopDelete();
@@ -247,6 +266,7 @@ final class Panel extends LinearLayout {
     }
 
     boolean pending() { return composing; }
+    boolean allowAutoRead() { return !sensitive && !composing && held==null && !bar.expanded(); }
 
     private void tap(String key) {
         switch (key) {

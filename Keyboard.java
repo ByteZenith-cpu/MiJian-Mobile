@@ -66,6 +66,7 @@ public class Keyboard extends InputMethodService {
             current.removeAllViews();
             current.addView(panel);
             panel.reset(getCurrentInputEditorInfo());
+            if (isInputViewShown()) panel.watch();
         });
         return host;
     }
@@ -82,6 +83,10 @@ public class Keyboard extends InputMethodService {
         int extra=Math.round(getSharedPreferences("typing",0).getInt("bottom",0)*getResources().getDisplayMetrics().density);
         int pad=Math.max(0,bottom-gap)+extra;
         if (host.getPaddingBottom()!=pad) host.setPadding(0,0,0,pad);
+    }
+    @Override public void onWindowShown() {
+        super.onWindowShown();
+        if (panel!=null) panel.watch();
     }
     @Override public void onWindowHidden() {
         if (panel!=null) panel.finish();

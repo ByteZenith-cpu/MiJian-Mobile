@@ -76,3 +76,14 @@ JNIEXPORT jobjectArray JNICALL Java_fun_mijian_ime_Pinyin_step(JNIEnv *env, jcla
     if (valid) api->free_context(&context);
     return result;
 }
+
+JNIEXPORT jobjectArray JNICALL Java_fun_mijian_ime_Pinyin_candidates(JNIEnv *env, jclass type) {
+    jobjectArray result = (*env)->NewObjectArray(env, 60, (*env)->FindClass(env, "java/lang/String"), NULL);
+    RimeCandidateListIterator it = {0};
+    if (RIME_API_AVAILABLE(api, candidate_list_end) && api->candidate_list_begin(session, &it)) {
+        for (int n=0; n<60 && api->candidate_list_next(&it); n++)
+            if (it.index>=0 && it.index<60) put(env, result, it.index, it.candidate.text);
+        api->candidate_list_end(&it);
+    }
+    return result;
+}

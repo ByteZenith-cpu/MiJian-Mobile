@@ -13,7 +13,13 @@ final class SecureBar extends LinearLayout implements Panel.Target {
     private boolean privateMode;
     private final ModeMemory modes;
     private final Runnable hideKeyboard;
-    private boolean reading;
+    private boolean reading,watching;
+    private final ScrollView letter;
+    private final TextView body;
+    private final ClipboardManager clipboard;
+    private long seen=-1;
+    private final ClipboardManager.OnPrimaryClipChangedListener changed=()->checkClipboard();
+    private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
     private String recipient;
     private Panel panel;
 
@@ -25,6 +31,18 @@ final class SecureBar extends LinearLayout implements Panel.Target {
         this.identity = identity;
         setOrientation(VERTICAL);
         setBackgroundColor(0xfff6f8ff);
+        clipboard=context.getSystemService(ClipboardManager.class);
+        letter=new ScrollView(context);
+        letter.setVisibility(GONE);
+        letter.setBackgroundColor(0xfff6f8ff);
+        body=new TextView(context);
+        body.setTextSize(18);
+        body.setTextColor(0xff192842);
+        body.setLineSpacing(dp(5),1);
+        body.setPadding(dp(18),dp(14),dp(18),dp(18));
+        body.setSaveEnabled(false);
+        letter.addView(body);
+        addView(letter,-1,dp(getResources().getConfiguration().orientation==2 ? 202 : 254));
         preview = new TextView(context);
         preview.setTextSize(17);
         preview.setTextColor(0xff162347);
@@ -67,8 +85,39 @@ final class SecureBar extends LinearLayout implements Panel.Target {
         recipient = identity.selected();
         panel.reset(info,privateMode);
         refresh();
+        if (isShown() && getWindowVisibility()==VISIBLE) watch();
+    }
+    @Override protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (clipboard==null) return;
+        if (visibility==VISIBLE) watch();
+        else unwatch();
+    }
+    void watch() {
+        unwatch();
+        if (!getContext().getSharedPreferences("typing",0).getBoolean("autoRead",true)) return;
+        clipboard.addPrimaryClipChangedListener(changed);
+        watching=true;
+        post(check);
+    }
+    private final Runnable check=this::checkClipboard;
+    private void unwatch() {
+        removeCallbacks(check);
+        if (watching) clipboard.removePrimaryClipChangedListener(changed);
+        watching=false;
+    }
+    @Override protected void onDetachedFromWindow() {
+        unwatch();
+        super.onDetachedFromWindow();
+    }
+    private void checkClipboard() {
+        if (!watching || !isShown() || getWindowVisibility()!=VISIBLE || reading ||
+                draft.length()!=0 || !panel.allowAutoRead() ||
+                getContext().getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) return;
+        read(true);
     }
     void finish() {
+        unwatch();
         draft.setLength(0);
         panel.finish();
         refresh();
@@ -77,6 +126,9 @@ final class SecureBar extends LinearLayout implements Panel.Target {
         setBackgroundColor(privateMode ? 0xffffedf1 : 0xfff6f8ff);
         preview.setHintTextColor(0xff88415a);
         reading = false;
+        body.setText("");
+        letter.setVisibility(GONE);
+        panel.setVisibility(VISIBLE);
         menu.removeAllViews();
         preview.setVisibility(privateMode ? VISIBLE : GONE);
         preview.setHint("密信草稿 · 仅密文上屏");
@@ -88,8 +140,8 @@ final class SecureBar extends LinearLayout implements Panel.Target {
             panel.ordinary(!privateMode);
             refresh();
         });
-        if (privateMode) action(recipient.isEmpty() ? "选联系人" : identity.name(recipient)+" ▾",this::choose);
-        action("读信",this::read);
+        if (privateMode) action(recipient.isEmpty() ? "选联系人" : (identity.name(recipient).isEmpty() ? "未保存" : identity.name(recipient))+" ▾",this::choose);
+        action("读信",()->read(false));
         if (privateMode) action("加密 ↑",this::encrypt);
         else {
             action("切换键盘",() -> getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showInputMethodPicker());
@@ -122,27 +174,47 @@ final class SecureBar extends LinearLayout implements Panel.Target {
             refresh();
         } catch (Exception error) { tip("加密失败，请检查收件人和长度（最多 2986 字节）"); }
     }
-    private void read() {
+    private void read(boolean automatic) {
+        if (panel.pending()) { if (!automatic) tip("请先选词"); return; }
         try {
-            ClipData clip = getContext().getSystemService(ClipboardManager.class).getPrimaryClip();
-            if (clip == null || clip.getItemAt(0).getText()==null) throw new IllegalArgumentException();
-            String[] result = identity.mail.read(clip.getItemAt(0).getText().toString().trim());
-            String name = identity.name(result[0]);
-            panel.ordinary(!privateMode);
-            reading = true;
-            preview.setVisibility(VISIBLE);
-            preview.setText((name.isEmpty() ? "未保存 · "+Mail.fingerprint(result[0]) : name)+"\n"+result[1]);
-            preview.scrollTo(0,0);
+            ClipDescription description=clipboard.getPrimaryClipDescription();
+            if (description==null) throw new IllegalArgumentException();
+            long stamp=description.getTimestamp();
+            if (automatic && stamp>0 && stamp==seen) return;
+            String token=LetterClipboard.token(clipboard);
+            if (token==null) throw new IllegalArgumentException();
+            String[] result=identity.mail.read(token);
+            String name=identity.name(result[0]);
+            String title=name.isEmpty() ? "未保存 · "+Mail.fingerprint(result[0]) : name;
+            seen=stamp;
+            panel.finish();
+            reading=true;
+            panel.setVisibility(GONE);
+            preview.setVisibility(GONE);
+            letter.setVisibility(VISIBLE);
+            android.text.SpannableStringBuilder content=new android.text.SpannableStringBuilder(title);
+            content.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,title.length(),33);
+            content.setSpan(new android.text.style.ForegroundColorSpan(0xff3158bf),0,title.length(),33);
+            content.append("\n\n").append(result[1]);
+            body.setText(content);
+            letter.scrollTo(0,0);
             menu.removeAllViews();
-            action("关闭",() -> { panel.ordinary(!privateMode); refresh(); });
-            if (!name.isEmpty() && draft.length()==0) action("回复 "+name,() -> {
-                recipient = result[0];
-                privateMode = true;
+            action("关闭",()->{ panel.ordinary(!privateMode); refresh(); });
+            action("复制",()->{
+                try { LetterClipboard.copy(getContext(),result[1]); tip("已复制正文"); }
+                catch (RuntimeException e) { tip("无法复制正文"); }
+            });
+            action("回复 "+(name.isEmpty() ? "未保存" : name),()->{
+                if (draft.length()!=0) { tip("请先关闭读信并处理当前草稿"); return; }
+                recipient=result[0];
+                privateMode=true;
                 rememberMode();
-                panel.reset(null,true);
+                panel.ordinary(false);
                 refresh();
             });
-        } catch (Exception error) { tip("请复制发给这台手机的完整 MJA1. 私信"); }
+        } catch (Exception error) {
+            if (!automatic) tip("请复制发给这台手机的完整 MJA1. 私信");
+        }
     }
     public void insert(String text) {
         if (reading) { refresh(); return; }

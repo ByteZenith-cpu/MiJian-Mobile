@@ -68,6 +68,10 @@ final class Pinyin {
         });
     }
 
+    private static native String[] candidates();
+    static synchronized String[] page() {
+        return busy || !loaded ? new String[0] : candidates();
+    }
     private static native String preedit();
     static synchronized String[] select(int position,String word) {
         String[] data=press(-1-position);
