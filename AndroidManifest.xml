@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fun.mijian.ime" android:versionCode="10000" android:versionName="1.0.0">
+ <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+ <application android:allowBackup="false" android:extractNativeLibs="true" android:label="密笺输入法" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name=".Demo" android:exported="true">
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/>
+    <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+  </activity>
+  <service android:name=".Keyboard" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
+   <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+   <meta-data android:name="android.view.im" android:resource="@xml/ime"/>
+  </service>
+ </application>
+</manifest>

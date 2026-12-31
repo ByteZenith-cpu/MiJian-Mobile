@@ -1,0 +1,7 @@
+-keep class fun.mijian.ime.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn javax.naming.**
+-dontwarn java.lang.management.**
+-dontwarn java.awt.**
+-dontwarn javax.security.auth.kerberos.**
+-dontwarn sun.**
