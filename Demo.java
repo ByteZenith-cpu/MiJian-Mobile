@@ -168,7 +168,21 @@ public class Demo extends Activity {
         button(actions,"启用键盘",false,()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         gap(actions,8);
         button(actions,"切换键盘",false,()->getSystemService(InputMethodManager.class).showInputMethodPicker());
-        text(body,"密笺移动端  1.0.1",13,muted).setGravity(Gravity.CENTER);
+        gap(body,12);
+        LinearLayout version=group(body,true,0);
+        String current;
+        try { current=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { current="未知"; }
+        text(version,"当前版本  "+current,14,muted);
+        button(version,"检查更新",false,this::checkUpdates);
+    }
+    private void checkUpdates() {
+        String url="https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/latest";
+        try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))); }
+        catch (ActivityNotFoundException error) {
+            new AlertDialog.Builder(this).setTitle("未找到浏览器").setMessage(url)
+                .setPositiveButton("复制地址",(d,i)->copy(url)).setNegativeButton("关闭",null).show();
+        }
     }
     @Override protected void onResume() {
         super.onResume();

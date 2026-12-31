@@ -17,6 +17,8 @@
 
 ## 输入与收发
 
+Demo.checkUpdates() 由首页「检查更新」触发，通过 ACTION_VIEW 交给浏览器打开移动端仓库 releases/latest。当前版本从 PackageManager 读取，用户手动比对版本。设备没有浏览器时可复制地址。移动端和桌面端各有独立发布渠道。
+
 1. Keyboard.onCreateInputView 创建容器，异步等待 Pinyin.prepare。初始化失败显示切换入口。onStartInputView 调用 SecureBar.reset(EditorInfo)，切换输入框重置草稿，默认进入密信。
 2. Panel.Target.insert(String) 接收候选词或符号，erase() 删除一个字符。密信草稿用 Unicode 码点退格。普通模式转给 InputConnection，回车走编辑器动作。
 3. SecureBar.encrypt 要求收件人、已完成选词及非空正文。Mail.send 成功后把整条密文交给宿主。提交失败保留草稿。不要将密信正文传给 setComposingText、commitText、日志或学习词库。
