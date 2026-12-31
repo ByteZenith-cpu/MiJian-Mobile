@@ -12,7 +12,7 @@ An open-source, offline Android keyboard for encrypted private messages, compati
 
 Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
-[官方网站](https://mijian.fun/) · [Windows / macOS 桌面版](https://github.com/ByteZenith-cpu/MiJian-Crypto) · [第一次使用](#第一次使用) · [安全说明](#安全说明) · [开发接口](docs/interfaces.md) · [开发路线](#开发路线) · [全部发行版](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases)
+[官方网站](https://mijian.fun/) · [Windows / macOS 桌面版](https://github.com/ByteZenith-cpu/MiJian-Crypto) · [第一次使用](#第一次使用) · [安全说明](#安全说明) · [开发接口](docs/interfaces.md) · [开发路线](#开发路线) · [全部发行版](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases) · [开发指南](DEVELOPMENT.md)
 
 </div>
 
