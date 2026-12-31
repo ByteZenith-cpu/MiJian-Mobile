@@ -8,7 +8,7 @@
 
 An open-source, offline Android keyboard for encrypted private messages, compatible with MiJian desktop.
 
-**[下载 Android 1.0.1 · APK](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.1/MiJian-Mobile-1.0.1.apk)**
+**[下载 Android 1.0.2 · APK](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.2/MiJian-Mobile-1.0.2.apk)**
 
 Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
@@ -16,7 +16,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
 </div>
 
-> **1.0.1** 已修复启动闪退并补上应用图标。已验证 Android 17 真机启动、七种方案的模拟输入及 Java 与桌面端双向互通。建议覆盖安装以保留本机身份。
+> **1.0.2** 已修复启动闪退并补上应用图标。已验证 Android 17 真机启动、七种方案的模拟输入及 Java 与桌面端双向互通。建议覆盖安装以保留本机身份。
 
 ## 用手机怎么发加密消息？
 
@@ -32,7 +32,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
 ## 当前功能
 
-| 功能 | Android 1.0.1 |
+| 功能 | Android 1.0.2 |
 | --- | --- |
 | 离线输入 | 基于 Rime 的中文全拼、六种双拼、候选词与中英切换 |
 | 普通 / 密信模式 | 支持在同一键盘内切换 |
@@ -91,7 +91,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 两部安卓手机 | 互换手机名片并核对安全码，再选择联系人 |
 | 同一人拥有多台设备 | 当前每台设备独立保管密钥，暂不支持统一身份或迁移 |
 
-应使用支持 MJA1. 协议的桌面版。桌面版的群信、密件和个人备忘录暂不能在安卓 1.0.1 中直接使用。
+应使用支持 MJA1. 协议的桌面版。桌面版的群信、密件和个人备忘录暂不能在安卓 1.0.2 中直接使用。
 
 [桌面版下载](https://github.com/ByteZenith-cpu/MiJian-Crypto/releases) · [桌面图文指南](https://github.com/ByteZenith-cpu/MiJian-Crypto/blob/main/GUIDE.md)
 
@@ -115,7 +115,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 长期私钥泄露 | 尚未实现前向保密，历史密文可能被解密 |
 | 重放旧密文 | 能解密不代表对方刚刚发送了这条消息 |
 | 普通模式或其他键盘输入 | 明文可能被当前输入法及聊天应用处理 |
-| 文件、图片、语音、群信 | 尚不在安卓 1.0.1 支持范围内 |
+| 文件、图片、语音、群信 | 尚不在安卓 1.0.2 支持范围内 |
 
 当前版本尚未完成独立安全审计。请妥善保管本机身份，勿向任何人发送私钥。密笺用于保护合法的非国家秘密信息。
 
@@ -160,7 +160,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
 离线仍是默认使用路径；在线功能仅由用户主动开启，尽可能保留无网络权限的独立键盘组件。优先兼容已经验证的现有协议，不因扩展功能随意修改密码算法或密文格式。
 
-## Android 1.0.1 · 输入法与本地词库
+## Android 1.0.2 · 输入法与本地词库
 
 修复启动闪退并更新首页。加入六种双拼、模糊音、智能拼写、可选的姓名联想和普通输入记忆。首页「检查更新」用浏览器打开移动端最新发布页，手动对照本机版本。键盘无需联网。
 
