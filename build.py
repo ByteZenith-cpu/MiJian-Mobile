@@ -36,6 +36,7 @@ for license_file in ['CC-BY-SA-4.0.txt','Unicode-3.0.txt','GPL-3.0.txt']:
     shutil.copy(words/'LICENSES'/license_file,assets)
 shutil.copy(words/'THIRD_PARTY_NOTICES.md',assets)
 shutil.copy('NOTICE.md',assets)
+shutil.copy('english.txt',assets)
 dictionary = assets/'luna_pinyin.dict.yaml'
 dictionary.write_text(dictionary.read_text(encoding='utf8').replace('use_preset_vocabulary: true',
     'use_preset_vocabulary: true\nimport_tables: [base, "8105", ext, finance]'),encoding='utf8')
@@ -52,4 +53,4 @@ with zipfile.ZipFile(out/'app.apk','a',zipfile.ZIP_DEFLATED) as apk:
     for file in [out/'classes.dex',*libs.glob('*.so')]:
         apk.write(file,file.relative_to(out))
 run(tools/'zipalign.exe','-f','4',out/'app.apk',out/'aligned.apk')
-run(tools/'apksigner.bat','sign','--ks',os.environ['MJ_KEYSTORE'],'--ks-pass','env:MJ_PASSWORD','--out','MiJian-Mobile-1.0.4.apk',out/'aligned.apk')
+run(tools/'apksigner.bat','sign','--ks',os.environ['MJ_KEYSTORE'],'--ks-pass','env:MJ_PASSWORD','--out','MiJian-Mobile-1.0.5.apk',out/'aligned.apk')

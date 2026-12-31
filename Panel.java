@@ -56,6 +56,7 @@ final class Panel extends LinearLayout {
     }
 
     private void update(int code) {
+        english.clear();
         String[] data = Pinyin.press(code);
         render(data,data[0]);
     }
@@ -93,15 +94,35 @@ final class Panel extends LinearLayout {
                     render(new String[2],word);
                 }
             };
-            TextView item = new TextView(getContext());
-            item.setText(word);
-            item.setGravity(Gravity.CENTER);
-            item.setTextSize(21);
-            item.setTextColor(firstChoice==null ? accent() : 0xff121e38);
-            item.setPadding(dp(12),0,dp(12),0);
-            item.setOnClickListener(v -> choose.run());
-            choices.addView(item,-2,-1);
+            addChoice(word,choose,firstChoice==null);
             if (firstChoice==null) firstChoice=choose;
+        }
+    }
+
+    private void addChoice(String word,Runnable choose,boolean first) {
+        TextView item = new TextView(getContext());
+        item.setText(word);
+        item.setGravity(Gravity.CENTER);
+        item.setTextSize(21);
+        item.setTextColor(first ? accent() : 0xff121e38);
+        item.setPadding(dp(12),0,dp(12),0);
+        item.setOnClickListener(v -> choose.run());
+        choices.addView(item,-2,-1);
+    }
+
+    private final EnglishInput english=new EnglishInput();
+    private boolean useEnglish() { return !chinese && !numbers && !sensitive; }
+    private void showEnglish() {
+        choices.removeAllViews();
+        strip.scrollTo(0,0);
+        firstChoice=null;
+        boolean predict=getContext().getSharedPreferences("typing",0).getBoolean("predict",true);
+        for (String word:english.choices(Pinyin.english,predict)) {
+            addChoice(word,()->{
+                String suffix=english.select(word);
+                if (!suffix.isEmpty()) target.insert(suffix);
+                showEnglish();
+            },choices.getChildCount()==0);
         }
     }
 
@@ -159,6 +180,12 @@ final class Panel extends LinearLayout {
     };
     private boolean eraseOne() {
         if (composing) { update(0xff08); return true; }
+        if (useEnglish()) {
+            boolean more=target.erase();
+            english.erase();
+            showEnglish();
+            return more;
+        }
         update(0);
         return target.erase();
     }
@@ -207,6 +234,12 @@ final class Panel extends LinearLayout {
                 eraseOne();
                 return;
             case "空格":
+                if (useEnglish()) {
+                    target.insert(" ");
+                    english.space();
+                    showEnglish();
+                    return;
+                }
                 if (composing && firstChoice!=null) firstChoice.run();
                 else if (composing) update(32);
                 else { update(0); target.insert(" "); }
@@ -225,9 +258,16 @@ final class Panel extends LinearLayout {
                 break;
             case "⇧":
                 upper = !upper;
+                if (useEnglish()) { drawKeys(); return; }
                 break;
             default:
                 char c = key.charAt(0);
+                if (useEnglish() && Character.isLetter(c)) {
+                    target.insert(key);
+                    english.letter(c);
+                    showEnglish();
+                    return;
+                }
                 if (chinese && !numbers && !upper && ((c>='a' && c<='z') || c==';')) update(c);
                 else {
                     if (composing && firstChoice!=null) firstChoice.run();

@@ -1,6 +1,6 @@
 # MiJian-Mobile 移动端开发指南
 
-以 Android 1.0.4 为基线。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
+以 Android 1.0.5 为基线。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
 
 ## 按任务定位
 
@@ -11,6 +11,7 @@
 | 密信和普通输入 | [SecureBar.java](SecureBar.java) 分流草稿与宿主输入。[ModeMemory.java](ModeMemory.java) 判断重开时的模式 |
 | 按键、候选栏、连续退格 | [Panel.java](Panel.java) 处理触摸、拼写、选词和重复任务 |
 | 全拼、双拼与混输 | [schemes.py](schemes.py) 生成方案和词表。[Pinyin.java](Pinyin.java) 调用 [bridge.c](bridge.c) 的 Rime 会话。[MixedWords.java](MixedWords.java) 匹配简拼和混输 |
+| 英文补全 | [EnglishWords.java](EnglishWords.java) 读取 english.txt 并提供常用搭配。[EnglishInput.java](EnglishInput.java) 维护本次前缀和空格状态 |
 | 排序、联想与学习 | [Suggestions.java](Suggestions.java) 合并候选、提供常用字和离线联想。[NameHints.java](NameHints.java) 处理姓名和普通输入记忆 |
 | 身份、名片和消息 | [Identity.java](Identity.java) 管理密钥与联系人。[Mail.java](Mail.java) 实现 MJC1 名片和 MJA1 私信 |
 
@@ -35,6 +36,8 @@
 在仓库根目录运行。候选测试依赖构建生成的词表。互通测试另需支持 HPKE 的 PyCryptodome，并将 PowerShell 变量 $desktop_app 指向桌面源码的 desktop_app 目录。脚本使用临时身份。
 
 ~~~powershell
+javac -encoding UTF-8 -d build/test EnglishWords.java EnglishInput.java tests/English.java
+java -ea -cp build/test fun.mijian.ime.English english.txt
 javac -encoding UTF-8 -d build/test MixedWords.java Suggestions.java ModeMemory.java tests/Spelling.java tests/Candidates.java tests/Modes.java
 java -cp build/test fun.mijian.ime.Candidates build/assets
 java -cp build/test fun.mijian.ime.Spelling build/assets/mixed.tsv
