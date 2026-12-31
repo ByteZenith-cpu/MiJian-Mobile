@@ -52,4 +52,4 @@ with zipfile.ZipFile(out/'app.apk','a',zipfile.ZIP_DEFLATED) as apk:
     for file in [out/'classes.dex',*libs.glob('*.so')]:
         apk.write(file,file.relative_to(out))
 run(tools/'zipalign.exe','-f','4',out/'app.apk',out/'aligned.apk')
-run(tools/'apksigner.bat','sign','--ks',os.environ['MJ_KEYSTORE'],'--ks-pass','env:MJ_PASSWORD','--out','MiJian-Mobile-1.0.3.apk',out/'aligned.apk')
+run(tools/'apksigner.bat','sign','--ks',os.environ['MJ_KEYSTORE'],'--ks-pass','env:MJ_PASSWORD','--out','MiJian-Mobile-1.0.4.apk',out/'aligned.apk')

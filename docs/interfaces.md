@@ -1,4 +1,4 @@
-# 密笺移动端 1.0.3 开发接口
+# 密笺移动端 1.0.4 开发接口
 
 适用于包 fun.mijian.ime。跨端兼容契约是名片和私信字节格式。下列 Java 方法为包内开发接口。应用提供 Android 输入法服务及启动页，没有 HTTP 服务、第三方解密 Intent 或导出私钥的接口。
 
@@ -19,7 +19,7 @@
 
 Demo.checkUpdates() 由首页「检查更新」触发，通过 ACTION_VIEW 交给浏览器打开移动端仓库 releases/latest。当前版本从 PackageManager 读取，用户手动比对版本。设备没有浏览器时可复制地址。移动端和桌面端各有独立发布渠道。
 
-1. Keyboard.onCreateInputView 创建容器，异步等待 Pinyin.prepare。初始化失败显示切换入口。onStartInputView 调用 SecureBar.reset(EditorInfo)，切换输入框重置草稿，默认进入密信。
+1. Keyboard.onCreateInputView 创建容器，异步等待 Pinyin.prepare。初始化失败显示切换入口。onStartInputView 调用 SecureBar.reset(EditorInfo)，切换输入框重置草稿。ModeMemory 仅在输入法服务内存保存最近密信操作时间，首次默认普通，距上次键盘操作满 5 分钟后重新打开回普通。熄屏清除记忆。已展开时不因超时切换，避免误送明文。
 2. Panel.Target.insert(String) 接收候选词或符号，erase() 删除一个字符。密信草稿用 Unicode 码点退格。普通模式转给 InputConnection，回车走编辑器动作。
 3. SecureBar.encrypt 要求收件人、已完成选词及非空正文。Mail.send 成功后把整条密文交给宿主。提交失败保留草稿。不要将密信正文传给 setComposingText、commitText、日志或学习词库。
 4. 读信由用户点击触发，只读取剪贴板第一条文字。先通过 Mail.read 认证，再用返回的发件人名片查找备注。已有草稿时隐藏快捷回复。
@@ -90,3 +90,10 @@ typing 偏好键包括 layout（默认 0）、smart（默认开）、fuzzy、nam
 ## 混输候选
 
 schemes.py 在构建时生成 mixed.tsv。MixedWords.find(input, fuzzy, smart) 匹配全拼、简拼、混输和音节交界处重字母省略。Pinyin.suggestions 仅在全拼方案调用，Panel 合并去重并复用首选项处理空格。用 tests/Spelling.java 传入 build/assets/mixed.tsv 运行回归测试。
+
+## 1.0.4 候选与输入生命周期
+
+- schemes.build_shortcuts 输出 suggest.tsv，等号行保存常用完整拼写，加号行保存单字后续。Suggestions.merge 对全拼先加入高频精确项，再加入姓名、原混输与 Rime 页，按文本去重。双拼跳过全拼优先表。JNI 仍按原候选位置选词。其余按钮清空拼写后走 Target.insert。
+- Panel.render 仅在拼写中显示编码，中文空闲显示固定常用字。Suggestions.idle 在 typing.predict（默认开）允许时按本次选词末字查表，未命中回到常用字。关闭联想仍可点常用字。密码、敏感输入框不展示空闲建议。没有跨词历史、宿主取词或新增学习。密信始终禁用 NameHints 学习。空闲空格和回车不触发候选。
+- Target.erase() 的布尔返回值表示是否允许继续尝试删除。普通模式只在退格时检查选区和光标前最多两个 UTF-16 单位，密信只操作草稿。Panel.stopDelete 撤销重复任务，切换模式、失焦或离开窗口均停止。服务处理熄屏和窗口隐藏，清理草稿与候选上下文。
+- Keyboard.fitNavigation 取根窗口导航栏和强制手势底部区域，扣除窗口已经留出的间距，旧系统使用系统窗口底部 inset。typing.bottom 默认 0，额外 0–64 dp。Demo.spacing 预览额外距离，保存后下次显示键盘应用。

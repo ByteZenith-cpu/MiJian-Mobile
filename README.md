@@ -8,7 +8,7 @@
 
 An open-source, offline Android keyboard for encrypted private messages, compatible with MiJian desktop.
 
-**[下载 Android 1.0.3 · APK](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.3/MiJian-Mobile-1.0.3.apk)**
+**[下载 Android 1.0.4 · APK](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.4/MiJian-Mobile-1.0.4.apk)**
 
 Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
@@ -16,7 +16,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
 </div>
 
-> **1.0.3** 全拼模式下打开智能拼写，输入 cgong、chengong 或 cg 可匹配「成功」。开启模糊音还可尝试 cenggong。直接覆盖安装可保留本机身份。
+> **1.0.4** 默认普通输入，短时记住模式。新增离线联想、长按退格和底部留白调节。全拼模式下打开智能拼写，输入 cgong、chengong 或 cg 可匹配「成功」。开启模糊音还可尝试 cenggong。直接覆盖安装可保留本机身份。
 
 ## 用手机怎么发加密消息？
 
@@ -28,11 +28,13 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 微信聊天框中发出 | MJA1.…（示意，非完整密文） |
 | 好友用密笺解密 | 明天下午三点见面。 |
 
+> 首次使用默认普通。短时间重开沿用上次模式，熄屏或闲置满 5 分钟后重开回到普通。
+>
 > 先确认键盘处于「密信」模式，再输入需要保密的文字。「普通」模式直接输入明文。已交给微信的原文不能靠事后加密收回。
 
 ## 当前功能
 
-| 功能 | Android 1.0.3 |
+| 功能 | Android 1.0.4 |
 | --- | --- |
 | 离线输入 | 基于 Rime 的中文全拼、六种双拼、候选词与中英切换 |
 | 普通 / 密信模式 | 支持在同一键盘内切换 |
@@ -91,7 +93,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 两部安卓手机 | 互换手机名片并核对安全码，再选择联系人 |
 | 同一人拥有多台设备 | 当前每台设备独立保管密钥，暂不支持统一身份或迁移 |
 
-应使用支持 MJA1. 协议的桌面版。桌面版的群信、密件和个人备忘录暂不能在安卓 1.0.3 中直接使用。
+应使用支持 MJA1. 协议的桌面版。桌面版的群信、密件和个人备忘录暂不能在安卓 1.0.4 中直接使用。
 
 [桌面版下载](https://github.com/ByteZenith-cpu/MiJian-Crypto/releases) · [桌面图文指南](https://github.com/ByteZenith-cpu/MiJian-Crypto/blob/main/GUIDE.md)
 
@@ -115,7 +117,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 长期私钥泄露 | 尚未实现前向保密，历史密文可能被解密 |
 | 重放旧密文 | 能解密不代表对方刚刚发送了这条消息 |
 | 普通模式或其他键盘输入 | 明文可能被当前输入法及聊天应用处理 |
-| 文件、图片、语音、群信 | 尚不在安卓 1.0.3 支持范围内 |
+| 文件、图片、语音、群信 | 尚不在安卓 1.0.4 支持范围内 |
 
 当前版本尚未完成独立安全审计。请妥善保管本机身份，勿向任何人发送私钥。密笺用于保护合法的非国家秘密信息。
 

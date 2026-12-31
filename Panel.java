@@ -9,7 +9,7 @@ import android.widget.*;
 final class Panel extends LinearLayout {
     interface Target {
         void insert(String text);
-        void erase();
+        boolean erase();
     }
     private final Target target;
     private final LinearLayout choices;
@@ -18,11 +18,17 @@ final class Panel extends LinearLayout {
     private final NameHints hints = new NameHints();
     private int layout;
     private boolean sensitive=true;
+    private boolean secure=true;
+    private int accent() { return secure ? 0xffa02b50 : 0xff345bc2; }
     void ordinary(boolean ordinary) {
+        stopDelete();
+        secure=!ordinary;
+        setBackgroundColor(secure ? 0xffffdce4 : 0xffeaf0fa);
+        drawKeys();
         hints.load(getContext(),sensitive,ordinary);
         update(0);
     }
-    void finish() { hints.clear(); update(0); }
+    void finish() { stopDelete(); hints.clear(); update(0); }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     Panel(Context context, Target target) {
@@ -35,10 +41,9 @@ final class Panel extends LinearLayout {
         strip = new HorizontalScrollView(context);
         strip.addView(choices);
         addView(strip,new LayoutParams(-1,dp(46)));
-        drawKeys();
     }
 
-    void reset(EditorInfo info) {
+    void reset(EditorInfo info,boolean secureMode) {
         int kind = info == null ? 1 : info.inputType & 15;
         int variation = info == null ? 0 : info.inputType & 4080;
         numbers = kind == 2 || kind == 3;
@@ -46,14 +51,15 @@ final class Panel extends LinearLayout {
         layout = getContext().getSharedPreferences("typing",0).getInt("layout",0);
         sensitive=info==null || kind!=1 || variation==128 || variation==144 || variation==224 ||
             (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;
-        ordinary(false);
         upper = false;
-        update(0);
-        drawKeys();
+        ordinary(!secureMode);
     }
 
     private void update(int code) {
         String[] data = Pinyin.press(code);
+        render(data,data[0]);
+    }
+    private void render(String[] data,String selected) {
         if (data[0] != null) {
             target.insert(data[0]);
             hints.remember(data[0]);
@@ -61,34 +67,37 @@ final class Panel extends LinearLayout {
         composing = data[1] != null && !data[1].isEmpty();
         choices.removeAllViews();
         strip.scrollTo(0,0);
-        TextView spell = new TextView(getContext());
-        spell.setText(composing ? data[1] : "密笺   ·   " + (chinese ? Pinyin.layouts[layout] : "ABC"));
-        spell.setGravity(Gravity.CENTER);
-        spell.setPadding(dp(10),0,dp(10),0);
-        spell.setTextColor(0xff345bc2);
-        spell.setTextSize(15);
-        choices.addView(spell,-2,-1);
-        java.util.LinkedHashSet<String> words = new java.util.LinkedHashSet<>(hints.find(getContext(),data[1]));
-        java.util.List<String> mixed=Pinyin.suggestions(data[1]);
-        if (data.length>2 && data[2].length()>1 && !mixed.contains(data[2])) words.add(data[2]);
-        words.addAll(mixed);
-        for (int i=2;i<data.length;i++) words.add(data[i]);
+        if (composing) {
+            TextView spell = new TextView(getContext());
+            spell.setText(data[1]);
+            spell.setGravity(Gravity.CENTER);
+            spell.setPadding(dp(10),0,dp(10),0);
+            spell.setTextColor(accent());
+            spell.setTextSize(15);
+            choices.addView(spell,-2,-1);
+        }
+        java.util.Set<String> words=Pinyin.dictionary.merge(data,hints.find(getContext(),data[1]),
+                Pinyin.suggestions(data[1]),layout==0);
+        if (!composing && !sensitive && chinese && !numbers && !upper)
+            words.addAll(Pinyin.dictionary.idle(selected,
+                    getContext().getSharedPreferences("typing",0).getBoolean("predict",true)));
         firstChoice=null;
         for (String word:words) {
             int position=java.util.Arrays.asList(data).subList(2,data.length).indexOf(word);
             Runnable choose=()->{
                 if (position>=0) update(-1-position);
                 else {
-                    update(0);
+                    Pinyin.clear();
                     target.insert(word);
                     hints.remember(word);
+                    render(new String[2],word);
                 }
             };
             TextView item = new TextView(getContext());
             item.setText(word);
             item.setGravity(Gravity.CENTER);
             item.setTextSize(21);
-            item.setTextColor(firstChoice==null ? 0xff2451ce : 0xff121e38);
+            item.setTextColor(firstChoice==null ? accent() : 0xff121e38);
             item.setPadding(dp(12),0,dp(12),0);
             item.setOnClickListener(v -> choose.run());
             choices.addView(item,-2,-1);
@@ -107,16 +116,65 @@ final class Panel extends LinearLayout {
         button.setTextSize(label.length()>1 ? 15 : 19);
         GradientDrawable base = new GradientDrawable();
         base.setCornerRadius(dp(7));
-        base.setColor(accent ? 0xff4165cf : weight>1 && weight<3 ? 0xffd5e0f4 : -1);
+        base.setColor(accent ? accent() : weight>1 && weight<3 ? (secure ? 0xffffbdce : 0xffd5e0f4) : -1);
         button.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x554065cf),base,null));
         button.setOnClickListener(v -> tap(label));
+        if (label.equals("⌫")) button.setOnTouchListener((v,event)->{
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    stopDelete();
+                    v.setPressed(true);
+                    held=v;
+                    postDelayed(repeat,android.view.ViewConfiguration.getLongPressTimeout());
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                    boolean click=held==v && !repeated;
+                    stopDelete();
+                    if (click) v.performClick();
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (event.getX()<0 || event.getX()>=v.getWidth() || event.getY()<0 || event.getY()>=v.getHeight()) stopDelete();
+                    break;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                case android.view.MotionEvent.ACTION_POINTER_DOWN:
+                    stopDelete();
+            }
+            return true;
+        });
         LayoutParams params = new LayoutParams(0,-1,weight);
         params.setMargins(dp(2),dp(3),dp(2),dp(3));
         row.addView(button,params);
     }
 
+    private android.view.View held;
+    private boolean repeated;
+    private final Runnable repeat=new Runnable() {
+        public void run() {
+            if (held==null || !isShown() || !isAttachedToWindow()) { stopDelete(); return; }
+            repeated=true;
+            if (eraseOne() && held!=null) postDelayed(this,75);
+            else stopDelete();
+        }
+    };
+    private boolean eraseOne() {
+        if (composing) { update(0xff08); return true; }
+        update(0);
+        return target.erase();
+    }
+    void stopDelete() {
+        removeCallbacks(repeat);
+        if (held!=null) held.setPressed(false);
+        held=null;
+        repeated=false;
+    }
+    @Override protected void onDetachedFromWindow() { stopDelete(); super.onDetachedFromWindow(); }
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (!focus) stopDelete();
+    }
     private void drawKeys() {
+        stopDelete();
         removeViews(1,getChildCount()-1);
         String[] lines = numbers ? new String[]{"1234567890","@#￥%&-+()","!?:;_./"} :
                 new String[]{"qwertyuiop","asdfghjkl","zxcvbnm"};
@@ -146,17 +204,16 @@ final class Panel extends LinearLayout {
     private void tap(String key) {
         switch (key) {
             case "⌫":
-                if (composing) update(0xff08);
-                else target.erase();
+                eraseOne();
                 return;
             case "空格":
                 if (composing && firstChoice!=null) firstChoice.run();
                 else if (composing) update(32);
-                else target.insert(" ");
+                else { update(0); target.insert(" "); }
                 return;
             case "回车":
                 if (composing) update(0xff0d);
-                else target.insert("\n");
+                else { update(0); target.insert("\n"); }
                 return;
             case "中": case "英":
                 chinese = !chinese;
@@ -175,7 +232,7 @@ final class Panel extends LinearLayout {
                 else {
                     if (composing && firstChoice!=null) firstChoice.run();
                     else if (composing) update(32);
-                    if (!composing) target.insert(key);
+                    if (!composing) { update(0); target.insert(key); }
                 }
                 return;
         }

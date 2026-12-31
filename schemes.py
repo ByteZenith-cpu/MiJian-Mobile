@@ -34,6 +34,7 @@ def build_shortcuts(assets):
                 readings.setdefault(word,code)
             elif len(code.split())==len(word):
                 words[word,code] = int(fields[2]) if len(fields)>2 and fields[2].isdigit() else 1
+    public_words = set(words)
     known = {word for word,code in words}
     frequency = {}
     for line in (assets/'essay.txt').read_text(encoding='utf8').splitlines():
@@ -45,6 +46,28 @@ def build_shortcuts(assets):
         if int(fields[1])>=50 and len(word)>1 and word not in known and all(c in readings for c in word):
             words[word,' '.join(readings[c] for c in word)] = 1
     ranking = sorted(words,key=lambda item:frequency.get(item[0],words[item]),reverse=True)
+    # Keep exact common readings separate from ambiguous abbreviations.
+    exact, following = {}, {}
+    for line in (assets/'8105.dict.yaml').read_text(encoding='utf8').splitlines():
+        row = line.split('\t')
+        if len(row)==3 and row[2].isdigit() and len(row[0])==1:
+            char = row[0].translate(conversion)
+            score = min(int(row[2])*30, frequency.get(char,0))
+            if score>=5000:
+                exact.setdefault(row[1],{})[char] = score
+    for word,code in ranking:
+        if frequency.get(word,0)>=1000:
+            exact.setdefault(code.replace(' ',''),{})[word] = frequency[word]
+    for word,code in sorted(public_words,key=lambda k:(-words[k],k)):
+        if len(word)==2:
+            following.setdefault(word[0],{})[word[1]]=words[word,code]
+    with (assets/'suggest.tsv').open('w',encoding='utf8') as out:
+        for prefix,table in [('=',exact),('+',following)]:
+            for key,values in table.items():
+                top = sorted(values,key=values.get,reverse=True)
+                preferred = {'=ni':'你呢尼','=hao':'好号','+你':'好们的是在有要也','+好':'的啊吗','+我':'们的想','+们':'的都在','+的':'人话事'}.get(prefix+key,'')
+                items = list(dict.fromkeys([*preferred,*top]))[:8 if prefix=='+' else 3]
+                print(prefix+key,*items,sep='\t',file=out)
     with (assets/'mixed.tsv').open('w',encoding='utf8',newline='\n') as output:
         for word,code in ranking:
             output.write(word+'\t'+code+'\n')

@@ -33,3 +33,18 @@
 ## 文档维护
 
 人与 AI 开发前均应先读本指南与接口文档，再核对当前代码。发现文档与实现不一致时记录差异并核实；不要把推测写成事实。接口或行为改变时同步维护相关文档和测试。
+
+## 1.0.4 测试构建
+
+本次使用 Windows、JBR 17、Android 35、原有 ARM64 Trime 和 Zig 工具链。设置 MIJIAN_SDK、JAVA_HOME 和已有签名环境 MJ_KEYSTORE、MJ_PASSWORD 后运行 python build.py。不要提交签名材料。新增 suggest.tsv 从 APK assets 直接加载，未修改部署到 profiles101b 的 Rime 配置。
+
+在仓库根目录执行以下 PowerShell 命令。Windows 互通测试需要带 HPKE 的 PyCryptodome 和桌面端 desktop_app 路径。测试不需要真实身份。
+
+~~~powershell
+javac -encoding UTF-8 -d build/test MixedWords.java Suggestions.java tests/Spelling.java tests/Candidates.java
+java -cp build/test fun.mijian.ime.Candidates build/assets
+java -cp build/test fun.mijian.ime.Spelling build/assets/mixed.tsv
+python -B tests/interop.py $desktop_app "$env:MIJIAN_SDK/bcprov-jdk18on-1.87.jar"
+~~~
+
+[本次变更与验收](CHANGELOG.md)

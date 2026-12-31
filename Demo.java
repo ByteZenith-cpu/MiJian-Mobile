@@ -252,9 +252,45 @@ public class Demo extends Activity {
             }
         } catch(Exception error) { tip("请检查密文是否完整且发给本机"); }
     }
+    private void spacing() {
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20),dp(12),dp(20),0);
+        TextView label=new TextView(this);
+        box.addView(label);
+        SeekBar slider=new SeekBar(this);
+        slider.setMax(64);
+        box.addView(slider,-1,dp(48));
+        TextView sample=new TextView(this);
+        sample.setText("123      中          空格          回车");
+        sample.setGravity(Gravity.CENTER);
+        sample.setTextColor(0xff902148);
+        sample.setBackgroundColor(0xffffdce4);
+        box.addView(sample,-1,dp(44));
+        View space=new View(this);
+        box.addView(space,-1,0);
+        View bar=new View(this);
+        bar.setBackgroundColor(0xff888888);
+        box.addView(bar,new LinearLayout.LayoutParams(dp(112),dp(4)) {{ gravity=Gravity.CENTER_HORIZONTAL; }});
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
+            public void onProgressChanged(SeekBar s,int value,boolean user) {
+                label.setText("自动适配导航栏 · 额外留白 "+value+" dp");
+                space.getLayoutParams().height=dp(value+6);
+                space.requestLayout();
+            }
+        });
+        slider.setProgress(1);
+        slider.setProgress(prefs.getInt("bottom",0));
+        new AlertDialog.Builder(this).setTitle("键盘底部留白预览").setView(box)
+            .setPositiveButton("保存",(d,i)->prefs.edit().putInt("bottom",slider.getProgress()).apply())
+            .setNeutralButton("恢复默认",(d,i)->prefs.edit().remove("bottom").apply())
+            .setNegativeButton("取消",null).show();
+    }
     private void settings() {
         String[] options={"拼音方案 · "+Pinyin.layouts[prefs.getInt("layout",0)],"模糊音 · 平翘舌、鼻音、n/l、f/h",
-            "智能拼写 · 简拼混输与纠错","通讯录姓名联想","普通输入记忆","清空输入记忆"};
+            "智能拼写 · 简拼混输与纠错","通讯录姓名联想","普通输入记忆","清空输入记忆","离线下一词联想 · "+(prefs.getBoolean("predict",true)?"开":"关"),"键盘底部留白 · 自动 + "+prefs.getInt("bottom",0)+" dp"};
         String[] keys={"","fuzzy","smart","names","learn",""};
         for(int i=1;i<=4;i++) options[i]+=(i==3?NameHints.enabled(this):prefs.getBoolean(keys[i],i==2))?"  ✓":"  关";
         new AlertDialog.Builder(this).setTitle("键盘设置").setItems(options,(d,i)->{
@@ -264,7 +300,9 @@ public class Demo extends Activity {
                     popup.dismiss();
                     prepare();
                 }).show();
-            } else if (i==5) {
+            } else if (i==7) spacing();
+            else if (i==6) prefs.edit().putBoolean("predict",!prefs.getBoolean("predict",true)).apply();
+            else if (i==5) {
                 new AlertDialog.Builder(this).setMessage("清空本机学到的词语和使用次数？").setNegativeButton("取消",null)
                     .setPositiveButton("清空",(a,b)->{ getSharedPreferences("learned",0).edit().clear().apply(); tip("已清空"); }).show();
             } else if (i==3 && !NameHints.enabled(this)) {

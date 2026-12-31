@@ -13,6 +13,7 @@ final class Pinyin {
     private static native boolean choose(String file,String schema);
     private static volatile String active = "";
     private static volatile boolean busy;
+    static final Suggestions dictionary = new Suggestions();
     private static final MixedWords mixed = new MixedWords();
     static final String[] layouts = {"全拼","自然码双拼","小鹤双拼","微软双拼","智能 ABC 双拼","拼音加加双拼","四通双拼"};
     static String profile(Context c) {
@@ -29,6 +30,7 @@ final class Pinyin {
             if (!loaded) {
                 try {
                     System.loadLibrary("ime");
+                    dictionary.load(app.getAssets().open("suggest.tsv"));
                     mixed.load(app.getAssets().open("mixed.tsv"));
                     root.mkdirs();
                     if (!new File(root,"ready").exists()) {
