@@ -62,7 +62,7 @@ public class Keyboard extends InputMethodService {
                     sendDownUpKeyEvents(67);
                     return before!=null;
                 }
-            },identity,modes);
+            },identity,modes,()->requestHideSelf(0));
             current.removeAllViews();
             current.addView(panel);
             panel.reset(getCurrentInputEditorInfo());

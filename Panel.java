@@ -54,7 +54,8 @@ final class Panel extends LinearLayout {
         int kind = info == null ? 1 : info.inputType & 15;
         int variation = info == null ? 0 : info.inputType & 4080;
         numbers = kind == 2 || kind == 3;
-        chinese = !numbers && variation != 128 && variation != 144 && variation != 224 && variation != 32;
+        chinese = !numbers && variation != 128 && variation != 144 && variation != 224 && variation != 32 &&
+                getContext().getSharedPreferences("typing",0).getBoolean("chinese",true);
         layout = getContext().getSharedPreferences("typing",0).getInt("layout",0);
         sensitive=info==null || kind!=1 || variation==128 || variation==144 || variation==224 ||
             (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;
@@ -248,8 +249,7 @@ final class Panel extends LinearLayout {
                 return;
             case "空格":
                 if (useEnglish()) {
-                    target.insert(" ");
-                    english.space();
+                    if (english.space()) target.insert(" ");
                     showEnglish();
                     return;
                 }
@@ -263,6 +263,7 @@ final class Panel extends LinearLayout {
                 return;
             case "中": case "英":
                 chinese = !chinese;
+                getContext().getSharedPreferences("typing",0).edit().putBoolean("chinese",chinese).apply();
                 numbers = false;
                 shift.reset();
                 break;

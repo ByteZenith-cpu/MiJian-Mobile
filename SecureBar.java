@@ -12,14 +12,16 @@ final class SecureBar extends LinearLayout implements Panel.Target {
     private final LinearLayout menu;
     private boolean privateMode;
     private final ModeMemory modes;
+    private final Runnable hideKeyboard;
     private boolean reading;
     private String recipient;
     private Panel panel;
 
-    SecureBar(Context context,Panel.Target editor,Identity identity,ModeMemory modes) {
+    SecureBar(Context context,Panel.Target editor,Identity identity,ModeMemory modes,Runnable hideKeyboard) {
         super(context);
         this.editor = editor;
         this.modes=modes;
+        this.hideKeyboard=hideKeyboard;
         this.identity = identity;
         setOrientation(VERTICAL);
         setBackgroundColor(0xfff6f8ff);
@@ -89,7 +91,10 @@ final class SecureBar extends LinearLayout implements Panel.Target {
         if (privateMode) action(recipient.isEmpty() ? "选联系人" : identity.name(recipient)+" ▾",this::choose);
         action("读信",this::read);
         if (privateMode) action("加密 ↑",this::encrypt);
-        else action("切换键盘",() -> getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showInputMethodPicker());
+        else {
+            action("切换键盘",() -> getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showInputMethodPicker());
+            action("⌄ 收起",hideKeyboard);
+        }
     }
     private void tip(String text) { Toast.makeText(getContext(),text,Toast.LENGTH_SHORT).show(); }
     private void choose() {
