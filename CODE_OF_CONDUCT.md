@@ -1,5 +1,13 @@
 # Contributor Covenant Code of Conduct
 
+## 中文说明 / Chinese summary
+
+本准则基于 Contributor Covenant 2.0。完整中文译文可参考：https://www.contributor-covenant.org/zh-cn/version/2/0/code_of_conduct/
+
+本准则适用于社区空间以及在公共场合正式代表社区的行为。我们致力于建立开放、友善、包容且无骚扰的环境；请尊重不同观点，善意沟通，并保护他人的隐私。骚扰、侮辱、性化言行以及未经许可公开他人私人信息等行为不可接受。
+
+如遇违反准则的行为，请联系 github@mijian.fun。社区负责人将及时、公正地审查报告，并尊重报告者的隐私和安全。根据行为及其影响，处理措施可能包括纠正、警告、临时禁令或永久禁令。具体条款见下方英文全文及上述中文译文。
+
 ## Our Pledge
 
 We as members, contributors, and leaders pledge to make participation in our
