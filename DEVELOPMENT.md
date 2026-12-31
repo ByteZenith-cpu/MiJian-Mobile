@@ -1,50 +1,51 @@
-# 密笺移动端开发指南
+# MiJian-Mobile 移动端开发指南
 
-本文是 Milian-Mobile 的开发指南初版框架。接口、调用方向及数据边界以 [开发接口](docs/interfaces.md) 和当前代码为准；标记“待补充”的内容尚未核实。
+以 Android 1.0.4 为基线。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
 
-## 从哪里开始
+## 按任务定位
 
-先阅读 [README](README.md) 了解产品和使用方式，再阅读 [开发接口](docs/interfaces.md) 了解修改入口、输入与收发流程及接口边界。平台声明见 [AndroidManifest.xml](AndroidManifest.xml)。
+| 任务 | 入口与职责 |
+|---|---|
+| 首页、设置、底部留白预览 | [Demo.java](Demo.java) 管理设置和试打框。试打框使用系统当前输入法 |
+| 输入框切换、熄屏、导航栏 | [Keyboard.java](Keyboard.java) 管理服务生命周期、宿主连接与窗口安全区域 |
+| 密信和普通输入 | [SecureBar.java](SecureBar.java) 分流草稿与宿主输入。[ModeMemory.java](ModeMemory.java) 判断重开时的模式 |
+| 按键、候选栏、连续退格 | [Panel.java](Panel.java) 处理触摸、拼写、选词和重复任务 |
+| 全拼、双拼与混输 | [schemes.py](schemes.py) 生成方案和词表。[Pinyin.java](Pinyin.java) 调用 [bridge.c](bridge.c) 的 Rime 会话。[MixedWords.java](MixedWords.java) 匹配简拼和混输 |
+| 排序、联想与学习 | [Suggestions.java](Suggestions.java) 合并候选、提供常用字和离线联想。[NameHints.java](NameHints.java) 处理姓名和普通输入记忆 |
+| 身份、名片和消息 | [Identity.java](Identity.java) 管理密钥与联系人。[Mail.java](Mail.java) 实现 MJC1 名片和 MJA1 私信 |
 
-## 按功能定位
+## 修改时要保留的行为
 
-首页、名片和设置从 [Demo.java](Demo.java) 开始；输入法服务与生命周期从 [Keyboard.java](Keyboard.java) 开始。按键和候选词见 [Panel.java](Panel.java)，明文与密文分流见 [SecureBar.java](SecureBar.java)。
+- 首次打开默认普通。密信模式仅在服务内存记录最近操作时间。闲置满 5 分钟后重开、熄屏后重开或服务重建时回到普通。键盘展开期间不因超时切换。切换输入框、退出或熄屏时清除草稿和候选上下文。
+- 普通模式直接输入。密信模式只向宿主提交加密成功的密文，失败保留草稿。草稿不得进入宿主组合文本、学习词库或日志。联想仅查本地静态表，不读取宿主上下文，不自动发送。
+- 中文空闲显示常用字，拼写时显示编码，选字后优先联想。关闭联想仍显示常用字。全拼优先常用精确项，保留混输和 Rime 后续候选。双拼跳过全拼优先表。调整显示顺序时保留 Rime 原始选词索引。
+- 单击退格删除一个拼写单位或码点。长按连续删除，松手、取消、失焦、切换模式或删空时停止。导航栏留白扣除系统已留空间，再加用户设置的 0–64 dp，默认额外 0 dp。
+- 修改前核对远端基线和本地未提交改动。只改相关模块。协议、密钥存储、权限或数据流有变动时，同步核对桌面端兼容性、安全边界和接口文档。词表变更需核对 [NOTICE.md](NOTICE.md) 和随包许可。
 
-拼音方案涉及 [schemes.py](schemes.py)、[Pinyin.java](Pinyin.java) 和 [bridge.c](bridge.c)；姓名建议见 [NameHints.java](NameHints.java)。身份、密钥与通讯录见 [Identity.java](Identity.java)，消息编解码见 [Mail.java](Mail.java)。
+## 构建与覆盖安装
 
-## 修改流程
+按 [README 构建与互通测试](README.md#构建与互通测试) 准备 Windows、Python 3、JDK 17、Android 35、Zig 0.13.0 和 ARM64 依赖。设置 MIJIAN_SDK、JAVA_HOME、MJ_KEYSTORE 和 MJ_PASSWORD，确保 java、javac 在 PATH 中。不要提交签名材料、私钥或真实聊天内容。
 
-先确认需求与影响范围，沿入口检查调用链、状态归属和数据流，再做最小改动。涉及接口、格式或权限时同步检查调用方和桌面端兼容性。完成后运行相关测试，记录已验证事项与未验证项，并同步更新文档。
+在仓库根目录运行 `python build.py`。脚本生成 build/assets 下的方案、mixed.tsv 和 suggest.tsv，并在仓库根目录输出签名 APK。修改部署到应用私有目录的 Rime 配置时同步更新 Pinyin 的资源目录版本。直接从 APK 加载的 suggest.tsv 不依赖该目录的 ready 标记。
 
-## 边界约定
+仅在授权测试机上安装。用 `adb devices -l` 确认设备，用 `apksigner verify --print-certs` 分别核对新旧 APK。包名和签名一致、版本允许升级时执行 `adb -s <设备序列号> install -r <APK路径>`。签名不符时停止，禁止卸载或清数据来绕过检查。
 
-密信模式的明文草稿不要传给宿主输入框、日志或学习词库；加密成功后才交付密文，失败时保留草稿。真实密钥和明文不应进入日志或测试样本。具体流程以开发接口文档为准。
+## 按改动选择回归项
 
-保持离线输入与跨端名片、私信格式的兼容；涉及网络、密钥存储、导出或 Android 权限的改动，应先明确数据流和影响，并补充验证。
-
-## 构建与运行（待补充）
-
-待核对并记录工具链和依赖版本、构建前准备、[build.py](build.py) 的用法、方案生成、产物位置及安装步骤。未验证的命令不要作为已验证步骤使用。
-
-## 测试与回归（待补充）
-
-查看 [tests](tests/) 中现有用例。按改动覆盖输入法生命周期、离线拼音、密信收发与失败处理，以及与桌面端双向互通。待补充自动化命令、设备矩阵和手工回归步骤。
-
-## 文档维护
-
-人与 AI 开发前均应先读本指南与接口文档，再核对当前代码。发现文档与实现不一致时记录差异并核实；不要把推测写成事实。接口或行为改变时同步维护相关文档和测试。
-
-## 1.0.4 测试构建
-
-本次使用 Windows、JBR 17、Android 35、原有 ARM64 Trime 和 Zig 工具链。设置 MIJIAN_SDK、JAVA_HOME 和已有签名环境 MJ_KEYSTORE、MJ_PASSWORD 后运行 python build.py。不要提交签名材料。新增 suggest.tsv 从 APK assets 直接加载，未修改部署到 profiles101b 的 Rime 配置。
-
-在仓库根目录执行以下 PowerShell 命令。Windows 互通测试需要带 HPKE 的 PyCryptodome 和桌面端 desktop_app 路径。测试不需要真实身份。
+在仓库根目录运行。候选测试依赖构建生成的词表。互通测试另需支持 HPKE 的 PyCryptodome，并将 PowerShell 变量 $desktop_app 指向桌面源码的 desktop_app 目录。脚本使用临时身份。
 
 ~~~powershell
-javac -encoding UTF-8 -d build/test MixedWords.java Suggestions.java tests/Spelling.java tests/Candidates.java
+javac -encoding UTF-8 -d build/test MixedWords.java Suggestions.java ModeMemory.java tests/Spelling.java tests/Candidates.java tests/Modes.java
 java -cp build/test fun.mijian.ime.Candidates build/assets
 java -cp build/test fun.mijian.ime.Spelling build/assets/mixed.tsv
+java -ea -cp build/test fun.mijian.ime.Modes
 python -B tests/interop.py $desktop_app "$env:MIJIAN_SDK/bcprov-jdk18on-1.87.jar"
 ~~~
 
-[本次变更与验收](CHANGELOG.md)
+- 候选与联想：检查 ni、hao、nihao、简拼混输重码、横向滚动和[各双拼键码](docs/interfaces.md#拼音引擎)。选“你”后检查“好、们、的”，再选词、继续输入并关闭联想。
+- 模式与安全：检查首次打开、短时重开、超时、熄屏和切换输入框。用虚构消息验证普通输入、密信只提交密文、加密失败保留草稿和密信不学习。
+- 触摸与布局：两种模式均检查单击、长按、松手和取消。检查手势与三键导航、横竖屏、深浅色、大字号、留白预览和恢复默认。分别记录本地模拟、真机结果和待验项。
+
+## 提交与发布
+
+提交前检查差异，确认没有夹带无关文件。文档修改可单独提交，无需重建 APK 或发布版本。正式发布时核对 AndroidManifest.xml 的版本号与版本码、build.py 产物名、README 下载链接、NOTICE 和变更记录。确认签名与 APK 摘要后，从对应提交创建版本标签，上传同一份 APK 并核对发布附件。
