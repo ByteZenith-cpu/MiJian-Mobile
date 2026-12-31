@@ -18,6 +18,8 @@ final class Panel extends LinearLayout {
     private int theme;
     private final NameHints hints = new NameHints();
     private int layout;
+    private CustomWords custom=new CustomWords();
+    private String customSource="";
     private boolean sensitive=true;
     private boolean secure=true;
     private int accent() {
@@ -47,7 +49,7 @@ final class Panel extends LinearLayout {
         addView(bar,-1,-2);
     }
     private void resizeKeys() {
-        stopDelete();
+        if (bar.expanded()) stopDelete();
         for (int i=1;i<getChildCount();i++) getChildAt(i).setVisibility(bar.expanded()?GONE:VISIBLE);
     }
     private void resetBar(boolean more) {
@@ -75,6 +77,11 @@ final class Panel extends LinearLayout {
         sensitive=info==null || kind!=1 || variation==128 || variation==144 || variation==224 ||
             (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;
         shift.reset();
+        String source=getContext().getSharedPreferences("custom_words",0).getString("tsv","");
+        if (!customSource.equals(source)) {
+            custom=CustomWords.parse(source);
+            customSource=source;
+        }
         ordinary(!secureMode);
     }
 
@@ -101,6 +108,8 @@ final class Panel extends LinearLayout {
             bar.spelling(spell);
         }
         java.util.Set<String> words=new java.util.LinkedHashSet<>();
+        java.util.List<String> local=composing && !sensitive ? custom.find(data[1]) : java.util.Collections.emptyList();
+        words.addAll(local);
         if (composing && layout==0 && Pinyin.completion())
             words.addAll(Pinyin.dictionary.completion(data[1]));
         words.addAll(Pinyin.dictionary.merge(data,hints.find(getContext(),data[1]),
@@ -112,13 +121,13 @@ final class Panel extends LinearLayout {
         for (String word:words) {
             int position=java.util.Arrays.asList(data).subList(2,data.length).indexOf(word);
             Runnable choose=()->{
-                if (position>=0) {
+                if (position>=0 && !local.contains(word)) {
                     select(position,word);
                 }
                 else {
                     Pinyin.clear();
                     target.insert(word);
-                    hints.remember(word);
+                    if (!local.contains(word)) hints.remember(word);
                     render(new String[2],word);
                 }
             };

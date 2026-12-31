@@ -250,6 +250,8 @@ public class Demo extends Activity {
                         catch(Exception error) { tip("请检查正文和收件人，最多 2986 字节"); }
                     }).show();
             } else {
+                String error=LetterCheck.error(text.trim());
+                if (error!=null) { tip(error); return; }
                 String[] result=identity.mail.read(text.trim());
                 String sender=identity.name(result[0]);
                 String label=sender.isEmpty()?"未保存":sender;
@@ -281,7 +283,7 @@ public class Demo extends Activity {
                     draft.requestFocus();
                 });
             }
-        } catch(Exception error) { tip("请检查密文是否完整且发给本机"); }
+        } catch(Exception error) { tip(LetterCheck.FAILED); }
     }
     private void spacing() {
         LinearLayout box=new LinearLayout(this);
@@ -419,6 +421,7 @@ public class Demo extends Activity {
                 prefs.edit().putInt("layout",n).apply(); popup.dismiss(); prepare();
             }).show());
         sync.add(()->layout.setText(Pinyin.layouts[prefs.getInt("layout",0)]+"  ›"));
+        linkRow(input,"自定义词库",()->startActivity(new Intent(this,DictionaryActivity.class))).setText("管理  ›");
         toggle(input,"智能拼写","简拼混输、补全与纠错","smart",true,sync);
         toggle(input,"模糊音","平翘舌、鼻音、n/l、f/h","fuzzy",false,sync);
         toggle(input,"下一词联想","本地提供中英文建议","predict",true,sync);

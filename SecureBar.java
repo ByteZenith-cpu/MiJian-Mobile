@@ -17,7 +17,6 @@ final class SecureBar extends LinearLayout implements Panel.Target {
     private final ScrollView letter;
     private final TextView body;
     private final ClipboardManager clipboard;
-    private long seen=-1;
     private final ClipboardManager.OnPrimaryClipChangedListener changed=()->checkClipboard();
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
     private String recipient;
@@ -177,18 +176,16 @@ final class SecureBar extends LinearLayout implements Panel.Target {
     private void read(boolean automatic) {
         if (panel.pending()) { if (!automatic) tip("请先选词"); return; }
         try {
-            ClipDescription description=clipboard.getPrimaryClipDescription();
-            if (description==null) throw new IllegalArgumentException();
-            long stamp=description.getTimestamp();
-            if (automatic && stamp>0 && stamp==seen) return;
-            String token=LetterClipboard.token(clipboard);
-            if (token==null) throw new IllegalArgumentException();
-            String[] result=identity.mail.read(token);
+            LetterClipboard clip=LetterClipboard.snapshot(clipboard);
+            String error=LetterCheck.error(clip.text);
+            if (error!=null) { if (!automatic) tip(error); return; }
+            if (automatic && clip.seen()) return;
+            String[] result=identity.mail.read(clip.text);
             String name=identity.name(result[0]);
             String title=name.isEmpty() ? "未保存 · "+Mail.fingerprint(result[0]) : name;
-            seen=stamp;
             panel.finish();
             reading=true;
+            clip.processed(clipboard,automatic);
             panel.setVisibility(GONE);
             preview.setVisibility(GONE);
             letter.setVisibility(VISIBLE);
@@ -213,7 +210,7 @@ final class SecureBar extends LinearLayout implements Panel.Target {
                 refresh();
             });
         } catch (Exception error) {
-            if (!automatic) tip("请复制发给这台手机的完整 MJA1. 私信");
+            if (!automatic) tip(LetterCheck.FAILED);
         }
     }
     public void insert(String text) {

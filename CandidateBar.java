@@ -54,13 +54,14 @@ final class CandidateBar extends LinearLayout {
         if (v!=null) v.setBackgroundColor((accent & 0xffffff)|0x55000000);
     }
     private void collapse() {
+        boolean wasExpanded=expanded();
         cancelSlide();
         page.setVisibility(GONE);
         rows.removeAllViews();
         cells.removeIf(v->v.getParent()!=line);
         toggle.setText("⌄");
         toggle.setContentDescription("展开候选");
-        resize.run();
+        if (wasExpanded) resize.run();
     }
     void reset(int text,int color,Runnable load) {
         collapse();

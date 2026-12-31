@@ -1,6 +1,6 @@
 # MiJian-Mobile 移动端开发指南
 
-以 Android 1.0.9 为基线。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
+当前为 Android 1.0.10 待验收版，基于 v1.0.9。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
 
 ## 按任务定位
 
@@ -13,6 +13,8 @@
 | 全拼、双拼与混输 | [schemes.py](schemes.py) 生成方案和词表。[Pinyin.java](Pinyin.java) 调用 [bridge.c](bridge.c) 的 Rime 会话。[MixedWords.java](MixedWords.java) 匹配简拼和混输 |
 | 英文补全 | [EnglishWords.java](EnglishWords.java) 读取 english.txt 并提供常用搭配。[EnglishInput.java](EnglishInput.java) 维护本次前缀和空格状态 |
 | 排序、联想与学习 | [Suggestions.java](Suggestions.java) 合并候选、提供常用字和离线联想。[NameHints.java](NameHints.java) 处理姓名和普通输入记忆 |
+| 自定义词库 | [DictionaryActivity.java](DictionaryActivity.java) 管理本机词条和系统文件选择器。[CustomWords.java](CustomWords.java) 负责校验、索引、合并和搜索。Panel 只读 |
+| 读信校验 | [LetterCheck.java](LetterCheck.java) 分类错误和核对剪贴板快照。认证仍由 Mail.read 执行 |
 | 身份、名片和消息 | [Identity.java](Identity.java) 管理密钥与联系人。[Mail.java](Mail.java) 实现 MJC1 名片和 MJA1 私信 |
 
 ## 修改时要保留的行为
@@ -45,12 +47,21 @@ javac -encoding UTF-8 -d build/test MixedWords.java Suggestions.java ModeMemory.
 java -cp build/test fun.mijian.ime.Candidates build/assets
 java -cp build/test fun.mijian.ime.Spelling build/assets/mixed.tsv
 java -ea -cp build/test fun.mijian.ime.Modes
+$bc = "$env:MIJIAN_SDK/bcprov-jdk18on-1.87.jar"
+javac -encoding UTF-8 -cp $bc -d build/test Mail.java CustomWords.java LetterCheck.java tests/LocalInput.java
+java -ea -cp "build/test;$bc" fun.mijian.ime.LocalInput
 python -B tests/interop.py $desktop_app "$env:MIJIAN_SDK/bcprov-jdk18on-1.87.jar"
 ~~~
 
 - 候选与联想：检查 ni、hao、nihao、简拼混输重码、横向滚动和[各双拼键码](docs/interfaces.md#拼音引擎)。选“你”后检查“好、们、的”，再选词、继续输入并关闭联想。
 - 模式与安全：检查首次打开、短时重开、超时、熄屏和切换输入框。用虚构消息验证普通输入、密信只提交密文、加密失败保留草稿和密信不学习。
 - 触摸与布局：两种模式均检查单击、长按、松手和取消。检查手势与三键导航、横竖屏、深浅色、大字号、留白预览和恢复默认。分别记录本地模拟、真机结果和待验项。
+
+### 1.0.10 真机验收
+
+1. 普通模式与密信模式分别输入「甲乙丙🙂」。轻点退格只去掉表情，长按后中途松手观察一秒。重复检查滑出、收起、删空、组词中退格。候选刷新不能取消正常连删。
+2. 用测试身份复制有效密文，检查自动读信后剪贴板已清、重开不弹。解密期间改复制其他内容，应保留新内容。错误收件人、普通文本、错误格式、未知版本和空剪贴板须自动静默，手动显示不同原因。
+3. 键盘设置 → 自定义词库，添加 zxy 和张小艺，重开中文输入框检查首选。改名、搜索、删除，分别导入导出 TXT/TSV，检查重复行、错误编码和失败后旧数据。密信草稿不得改变词库。
 
 ## 提交与发布
 

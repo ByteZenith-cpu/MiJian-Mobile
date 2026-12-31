@@ -56,9 +56,10 @@ public class Keyboard extends InputMethodService {
                     if (input==null) return false;
                     CharSequence selection=input.getSelectedText(0);
                     if (selection!=null && selection.length()>0) return input.commitText("",1);
-                    CharSequence before=input.getTextBeforeCursor(2,0);
+                    CharSequence before=input.getTextBeforeCursor(3,0);
                     if (before!=null && before.length()==0) return false;
-                    if (input.deleteSurroundingTextInCodePoints(1,0)) return before!=null;
+                    if (input.deleteSurroundingTextInCodePoints(1,0))
+                        return before!=null && Character.codePointCount(before,0,before.length())>1;
                     sendDownUpKeyEvents(67);
                     return before!=null;
                 }

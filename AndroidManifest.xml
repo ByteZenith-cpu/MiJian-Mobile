@@ -1,7 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fun.mijian.ime" android:versionCode="10009" android:versionName="1.0.9">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fun.mijian.ime" android:versionCode="10010" android:versionName="1.0.10">
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.READ_CONTACTS"/>
  <application android:icon="@drawable/logo" android:allowBackup="false" android:extractNativeLibs="true" android:label="密笺输入法" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name=".DictionaryActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".Demo" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
