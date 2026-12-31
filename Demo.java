@@ -289,8 +289,9 @@ public class Demo extends Activity {
             .setNegativeButton("取消",null).show();
     }
     private void settings() {
+        String[] themes={"默认（蓝色 / 浅粉）","黑色","白色","灰色"};
         String[] options={"拼音方案 · "+Pinyin.layouts[prefs.getInt("layout",0)],"模糊音 · 平翘舌、鼻音、n/l、f/h",
-            "智能拼写 · 简拼混输与纠错","通讯录姓名联想","普通输入记忆","清空输入记忆","离线下一词联想 · "+(prefs.getBoolean("predict",true)?"开":"关"),"键盘底部留白 · 自动 + "+prefs.getInt("bottom",0)+" dp"};
+            "智能拼写 · 简拼混输与纠错","通讯录姓名联想","普通输入记忆","清空输入记忆","离线下一词联想 · "+(prefs.getBoolean("predict",true)?"开":"关"),"键盘底部留白 · 自动 + "+prefs.getInt("bottom",0)+" dp","键盘颜色 · "+themes[prefs.getInt("theme",0)]};
         String[] keys={"","fuzzy","smart","names","learn",""};
         for(int i=1;i<=4;i++) options[i]+=(i==3?NameHints.enabled(this):prefs.getBoolean(keys[i],i==2))?"  ✓":"  关";
         new AlertDialog.Builder(this).setTitle("键盘设置").setItems(options,(d,i)->{
@@ -299,6 +300,11 @@ public class Demo extends Activity {
                     prefs.edit().putInt("layout",n).apply();
                     popup.dismiss();
                     prepare();
+                }).show();
+            } else if (i==8) {
+                new AlertDialog.Builder(this).setTitle("键盘颜色").setSingleChoiceItems(themes,prefs.getInt("theme",0),(popup,n)->{
+                    prefs.edit().putInt("theme",n).apply();
+                    popup.dismiss();
                 }).show();
             } else if (i==7) spacing();
             else if (i==6) prefs.edit().putBoolean("predict",!prefs.getBoolean("predict",true)).apply();

@@ -1,6 +1,6 @@
 # MiJian-Mobile 移动端开发指南
 
-以 Android 1.0.5 为基线。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
+以 Android 1.0.6 为基线。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
 
 ## 按任务定位
 
@@ -36,7 +36,8 @@
 在仓库根目录运行。候选测试依赖构建生成的词表。互通测试另需支持 HPKE 的 PyCryptodome，并将 PowerShell 变量 $desktop_app 指向桌面源码的 desktop_app 目录。脚本使用临时身份。
 
 ~~~powershell
-javac -encoding UTF-8 -d build/test EnglishWords.java EnglishInput.java tests/English.java
+javac -encoding UTF-8 -d build/test EnglishWords.java EnglishInput.java Shift.java tests/English.java tests/ShiftTest.java
+java -ea -cp build/test fun.mijian.ime.ShiftTest
 java -ea -cp build/test fun.mijian.ime.English english.txt
 javac -encoding UTF-8 -d build/test MixedWords.java Suggestions.java ModeMemory.java tests/Spelling.java tests/Candidates.java tests/Modes.java
 java -cp build/test fun.mijian.ime.Candidates build/assets

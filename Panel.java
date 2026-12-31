@@ -14,16 +14,23 @@ final class Panel extends LinearLayout {
     private final Target target;
     private final LinearLayout choices;
     private final HorizontalScrollView strip;
-    private boolean chinese = true, numbers, upper, composing;
+    private boolean chinese = true, numbers, composing;
+    private final Shift shift=new Shift();
+    private int theme;
     private final NameHints hints = new NameHints();
     private int layout;
     private boolean sensitive=true;
     private boolean secure=true;
-    private int accent() { return secure ? 0xffa02b50 : 0xff345bc2; }
+    private int accent() {
+        if (theme==1) return secure ? 0xffffa6bd : 0xffabcaff;
+        return secure ? 0xffa02b50 : 0xff345bc2; }
     void ordinary(boolean ordinary) {
         stopDelete();
         secure=!ordinary;
-        setBackgroundColor(secure ? 0xffffdce4 : 0xffeaf0fa);
+        shift.reset();
+        theme=getContext().getSharedPreferences("typing",0).getInt("theme",0);
+        setBackgroundColor(theme==1 ? 0xff101113 : theme==2 ? 0xfff6f6f6 : theme==3 ? 0xffc9cbd0 :
+                secure ? 0xffffdce4 : 0xffeaf0fa);
         drawKeys();
         hints.load(getContext(),sensitive,ordinary);
         update(0);
@@ -51,13 +58,14 @@ final class Panel extends LinearLayout {
         layout = getContext().getSharedPreferences("typing",0).getInt("layout",0);
         sensitive=info==null || kind!=1 || variation==128 || variation==144 || variation==224 ||
             (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;
-        upper = false;
+        shift.reset();
         ordinary(!secureMode);
     }
 
     private void update(int code) {
         english.clear();
         String[] data = Pinyin.press(code);
+        if (useEnglish() && code==0) { composing=false; showEnglish(); return; }
         render(data,data[0]);
     }
     private void render(String[] data,String selected) {
@@ -79,7 +87,7 @@ final class Panel extends LinearLayout {
         }
         java.util.Set<String> words=Pinyin.dictionary.merge(data,hints.find(getContext(),data[1]),
                 Pinyin.suggestions(data[1]),layout==0);
-        if (!composing && !sensitive && chinese && !numbers && !upper)
+        if (!composing && !sensitive && chinese && !numbers && !shift.active)
             words.addAll(Pinyin.dictionary.idle(selected,
                     getContext().getSharedPreferences("typing",0).getBoolean("predict",true)));
         firstChoice=null;
@@ -104,7 +112,7 @@ final class Panel extends LinearLayout {
         item.setText(word);
         item.setGravity(Gravity.CENTER);
         item.setTextSize(21);
-        item.setTextColor(first ? accent() : 0xff121e38);
+        item.setTextColor(first ? accent() : theme==1 ? -1 : 0xff121e38);
         item.setPadding(dp(12),0,dp(12),0);
         item.setOnClickListener(v -> choose.run());
         choices.addView(item,-2,-1);
@@ -117,9 +125,11 @@ final class Panel extends LinearLayout {
         strip.scrollTo(0,0);
         firstChoice=null;
         boolean predict=getContext().getSharedPreferences("typing",0).getBoolean("predict",true);
-        for (String word:english.choices(Pinyin.english,predict)) {
+        for (String candidate:english.choices(Pinyin.english,predict)) {
+            String word=english.display(candidate,shift);
             addChoice(word,()->{
                 String suffix=english.select(word);
+                if (shift.consume()) drawKeys();
                 if (!suffix.isEmpty()) target.insert(suffix);
                 showEnglish();
             },choices.getChildCount()==0);
@@ -131,13 +141,16 @@ final class Panel extends LinearLayout {
     private void key(LinearLayout row, String label, float weight) {
         TextView button = new TextView(getContext());
         button.setGravity(Gravity.CENTER);
-        button.setText(label);
-        boolean accent = label.equals("回车");
-        button.setTextColor(accent ? -1 : 0xff152344);
+        button.setText(label.equals("⇧") && shift.locked ? "⇪" : label);
+        boolean accent = label.equals("回车") || (label.equals("⇧") && shift.active);
+        button.setTextColor(accent ? (theme==1 ? 0xff101113 : -1) : theme==1 ? -1 : 0xff152344);
         button.setTextSize(label.length()>1 ? 15 : 19);
         GradientDrawable base = new GradientDrawable();
         base.setCornerRadius(dp(7));
-        base.setColor(accent ? accent() : weight>1 && weight<3 ? (secure ? 0xffffbdce : 0xffd5e0f4) : -1);
+        int special=theme==1 ? 0xff44464b : theme==2 ? 0xffe1e3e6 : theme==3 ? 0xffaeb2ba :
+                secure ? 0xffffbdce : 0xffd5e0f4;
+        int normal=theme==1 ? 0xff282a2e : theme==3 ? 0xffe6e7ea : -1;
+        base.setColor(accent ? accent() : weight>1 && weight<3 ? special : normal);
         button.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x554065cf),base,null));
         button.setOnClickListener(v -> tap(label));
@@ -221,7 +234,7 @@ final class Panel extends LinearLayout {
             if (i==1) row.setPadding(dp(16),0,dp(16),0);
             if (i==2) key(row,numbers ? "=" : "⇧",1.5f);
             for (char c : lines[i].toCharArray())
-                key(row,String.valueOf(upper ? Character.toUpperCase(c) : c),1);
+                key(row,String.valueOf(shift.active ? Character.toUpperCase(c) : c),1);
             if (i==2) key(row,"⌫",1.5f);
         }
     }
@@ -250,29 +263,35 @@ final class Panel extends LinearLayout {
                 return;
             case "中": case "英":
                 chinese = !chinese;
-                numbers = upper = false;
+                numbers = false;
+                shift.reset();
                 break;
             case "123": case "ABC":
                 numbers = !numbers;
-                upper = false;
+                shift.reset();
                 break;
             case "⇧":
-                upper = !upper;
-                if (useEnglish()) { drawKeys(); return; }
+                shift.tap(android.os.SystemClock.uptimeMillis(),android.view.ViewConfiguration.getDoubleTapTimeout());
+                if (useEnglish()) { drawKeys(); showEnglish(); return; }
                 break;
             default:
                 char c = key.charAt(0);
                 if (useEnglish() && Character.isLetter(c)) {
                     target.insert(key);
                     english.letter(c);
+                    if (shift.consume()) drawKeys();
                     showEnglish();
                     return;
                 }
-                if (chinese && !numbers && !upper && ((c>='a' && c<='z') || c==';')) update(c);
+                if (chinese && !numbers && !shift.active && ((c>='a' && c<='z') || c==';')) update(c);
                 else {
                     if (composing && firstChoice!=null) firstChoice.run();
                     else if (composing) update(32);
-                    if (!composing) { update(0); target.insert(key); }
+                    if (!composing) {
+                        if (Character.isLetter(c) && shift.consume()) drawKeys();
+                        update(0);
+                        target.insert(key);
+                    }
                 }
                 return;
         }

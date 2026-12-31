@@ -12,7 +12,7 @@ public class English {
         assert input.choices(dict,true).get(0).equals("hello");
         input.letter('e');
         assert input.select("hello").equals("llo");
-        assert input.choices(dict,false).isEmpty();
+        assert input.choices(dict,false).contains("I");
         assert input.choices(dict,true).contains("world");
         assert input.select("world").equals(" world");
         input.clear();
@@ -23,7 +23,13 @@ public class English {
         input.erase();
         assert input.choices(dict,false).contains("you");
         input.clear();
-        assert input.choices(dict,true).isEmpty();
+        assert input.choices(dict,true).contains("hello");
+        assert input.select("I").equals("I");
+        assert input.select("am").equals(" am");
+        input.clear();
+        input.letter('x');
+        input.erase();
+        assert input.choices(dict,false).contains("you");
         assert dict.complete("H").contains("Hello");
         assert dict.complete("HE").contains("HELLO");
         System.out.println("English OK");

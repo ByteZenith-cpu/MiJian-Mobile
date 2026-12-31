@@ -4,6 +4,7 @@ import java.util.*;
 
 // Letters go straight to the active target. A completion adds only its suffix.
 final class EnglishInput {
+    private static final List<String> IDLE=Arrays.asList("I","you","the","to","a","is","and","it","hello","thanks","yes","no","we","in","for","of");
     private String word="";
     private boolean chosen, spaced;
     void clear() { word=""; chosen=spaced=false; }
@@ -23,8 +24,18 @@ final class EnglishInput {
         chosen=false;
     }
     List<String> choices(EnglishWords dict,boolean predict) {
-        if (chosen || spaced) return predict ? dict.next(word) : Collections.emptyList();
+        if (word.isEmpty()) return IDLE;
+        if (chosen || spaced) {
+            List<String> next=predict ? dict.next(word) : Collections.emptyList();
+            return next.isEmpty() ? IDLE : next;
+        }
         return dict.complete(word);
+    }
+    String display(String candidate,Shift shift) {
+        int pos=chosen || spaced ? 0 : word.length();
+        if (!shift.active || candidate.length()<=pos) return candidate;
+        int end=shift.locked ? candidate.length() : pos+1;
+        return candidate.substring(0,pos)+candidate.substring(pos,end).toUpperCase(Locale.ROOT)+candidate.substring(end);
     }
     String select(String candidate) {
         String suffix=spaced ? candidate : chosen ? " "+candidate : candidate.substring(word.length());
