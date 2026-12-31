@@ -1,4 +1,4 @@
-密笺移动端 1.0.7
+密笺移动端 1.0.8
 Rime double pinyin layouts (GPL-3.0), adapted into simplified Chinese profiles with optional fuzzy matching and completion. Authors and original sources https://github.com/rime/rime-double-pinyin/tree/6fe1fc507ff3301972c28c4f23ec89679815a743
 Rime native runtime and data from https://github.com/osfans/trime/releases/tag/v3.3.13 (GPL-3.0, librime BSD-3-Clause, OpenCC Apache-2.0).
 Rime dictionary configuration modified to import four unchanged word tables from

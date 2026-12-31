@@ -86,8 +86,11 @@ final class Panel extends LinearLayout {
             spell.setTextSize(15);
             choices.addView(spell,-2,-1);
         }
-        java.util.Set<String> words=Pinyin.dictionary.merge(data,hints.find(getContext(),data[1]),
-                Pinyin.suggestions(data[1]),layout==0);
+        java.util.Set<String> words=new java.util.LinkedHashSet<>();
+        if (composing && layout==0 && Pinyin.completion())
+            words.addAll(Pinyin.dictionary.completion(data[1]));
+        words.addAll(Pinyin.dictionary.merge(data,hints.find(getContext(),data[1]),
+                Pinyin.suggestions(data[1]),layout==0));
         if (!composing && !sensitive && chinese && !numbers && !shift.active)
             words.addAll(Pinyin.dictionary.idle(selected,
                     getContext().getSharedPreferences("typing",0).getBoolean("predict",true)));
@@ -95,7 +98,10 @@ final class Panel extends LinearLayout {
         for (String word:words) {
             int position=java.util.Arrays.asList(data).subList(2,data.length).indexOf(word);
             Runnable choose=()->{
-                if (position>=0) update(-1-position);
+                if (position>=0) {
+                    String[] next=Pinyin.select(position,word);
+                    render(next,next[0]);
+                }
                 else {
                     Pinyin.clear();
                     target.insert(word);

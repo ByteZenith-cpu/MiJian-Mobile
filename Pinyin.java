@@ -68,6 +68,20 @@ final class Pinyin {
         });
     }
 
+    private static native String preedit();
+    static synchronized String[] select(int position,String word) {
+        String[] data=press(-1-position);
+        if (data[0]!=null || data[1]==null || data[1].isEmpty() || !active.startsWith("mj0")) return data;
+        String tail=Suggestions.remaining(data[1],preedit());
+        if (tail==null) return data;
+        // Detach the confirmed prefix so later selection cannot commit it twice.
+        step(0);
+        for (int i=0;i<tail.length();i++) data=step(tail.charAt(i));
+        data[0]=word;
+        return data;
+    }
+    static boolean completion() { return active.startsWith("mj0") && (active.charAt(3)&2)!=0; }
+
     static synchronized String[] press(int code) {
         return busy || !loaded ? new String[2] : step(code);
     }

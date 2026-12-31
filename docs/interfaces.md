@@ -1,4 +1,4 @@
-# 密笺移动端 1.0.7 开发接口
+# 密笺移动端 1.0.8 开发接口
 
 适用于包 fun.mijian.ime。跨端兼容契约是名片和私信字节格式。下列 Java 方法为包内开发接口。应用提供 Android 输入法服务及启动页，没有 HTTP 服务、第三方解密 Intent 或导出私钥的接口。
 
@@ -70,6 +70,7 @@ Pinyin.prepare(Context, Ready) 在单线程执行器准备资源，通过主线�
 - JNI_OnLoad 由密笺桥接库自身导出。移除它会导致 Android 查找依赖库中同文专用的初始化逻辑，引发启动崩溃。
 - start(folder) 建立 Rime 会话。choose(file, schema) 部署方案、选择方案并开启简体。切换时禁止并发操作同一会话。
 - press(code) 传 0 清空，正数为 Rime 键值，负数为 -(候选序号 + 1)。退格 0xff08，回车 0xff0d，空格 32。
+- Pinyin.select 在全拼部分选词后读取 preedit，按尾部拼音长度取原始剩余键码，重放后只交付一次已选词。智能拼写开启时 suggest.tsv 的 ~ 行提供缺末字母的高频词补全。
 - 返回数组 [已上屏词或 null, 拼写串或 null, 候选 0, …]。前两项可能为空。引擎切换中返回空状态。当前只展示第一页。
 
 ## 姓名联想与记忆
@@ -98,7 +99,7 @@ schemes.py 在构建时生成 mixed.tsv。MixedWords.find(input, fuzzy, smart) �
 - Target.erase() 的布尔返回值表示是否允许继续尝试删除。普通模式只在退格时检查选区和光标前最多两个 UTF-16 单位，密信只操作草稿。Panel.stopDelete 撤销重复任务，切换模式、失焦或离开窗口均停止。服务处理熄屏和窗口隐藏，清理草稿与候选上下文。
 - Keyboard.fitNavigation 取根窗口导航栏和强制手势底部区域，扣除窗口已经留出的间距，旧系统使用系统窗口底部 inset。typing.bottom 默认 0，额外 0–64 dp。Demo.spacing 预览额外距离，保存后下次显示键盘应用。
 
-## 1.0.7 英文补全与键盘外观
+## 1.0.8 英文补全与键盘外观
 
 Shift 以系统双击间隔判断锁定，单次大写由下一字母消耗。typing.theme 按 0–3 对应默认、黑、白、灰。模式栏保留蓝粉区分。
 

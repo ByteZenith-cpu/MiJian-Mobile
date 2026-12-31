@@ -55,13 +55,20 @@ def build_shortcuts(assets):
             score = min(int(row[2])*30, frequency.get(char,0))
             if score>=5000:
                 exact.setdefault(row[1],{})[char] = score
+    partial = {}
     for word,code in ranking:
         if frequency.get(word,0)>=1000:
-            exact.setdefault(code.replace(' ',''),{})[word] = frequency[word]
+            spelling=code.replace(' ','')
+            exact.setdefault(spelling,{})[word] = frequency[word]
+            if frequency[word]>=5000 and len(code.split()[-1])>=3 and len(spelling)>=5:
+                partial.setdefault(spelling[:-1],word)
     for word,code in sorted(public_words,key=lambda k:(-words[k],k)):
         if len(word)==2:
             following.setdefault(word[0],{})[word[1]]=words[word,code]
     with (assets/'suggest.tsv').open('w',encoding='utf8') as out:
+        for key,word in partial.items():
+            if key not in exact:
+                print('~'+key,word,sep='\t',file=out)
         for prefix,table in [('=',exact),('+',following)]:
             for key,values in table.items():
                 top = sorted(values,key=values.get,reverse=True)

@@ -23,6 +23,22 @@ final class Suggestions {
         if (selected==null || selected.isEmpty()) return Collections.emptyList();
         return table.getOrDefault("+"+selected.substring(selected.offsetByCodePoints(selected.length(),-1)),Collections.emptyList());
     }
+    static String remaining(String raw,String preedit) {
+        if (preedit==null || preedit.isEmpty() || !Character.isIdeographic(preedit.codePointAt(0))) return null;
+        int count=0;
+        for (int i=preedit.length()-1;i>=0;i--) {
+            char c=preedit.charAt(i);
+            if (c==' ' || c==39) continue;
+            if ((c>='a' && c<='z') || c=='ü') count++;
+            else break;
+        }
+        if (count==0 || count>=raw.length()) return null;
+        String suffix=raw.substring(raw.length()-count);
+        return suffix.matches("[a-z]+") ? suffix : null;
+    }
+    List<String> completion(String code) {
+        return table.getOrDefault("~"+code,Collections.emptyList());
+    }
     Set<String> merge(String[] data,List<String> hints,List<String> mixed,boolean full) {
         Set<String> result=new LinkedHashSet<>();
         if (full) result.addAll(table.getOrDefault("="+data[1],Collections.emptyList()));

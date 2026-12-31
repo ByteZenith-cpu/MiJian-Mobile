@@ -7,6 +7,11 @@ public class Candidates {
     public static void main(String[] args) throws Exception {
         Suggestions s=new Suggestions();
         s.load(new FileInputStream(args[0]+"/suggest.tsv"));
+        if (!"ha".equals(Suggestions.remaining("niha","你ha")) ||
+            !"haoma".equals(Suggestions.remaining("nihaoma","你 hao ma")) ||
+            Suggestions.remaining("niha","ni ha")!=null ||
+            !s.completion("niha").contains("你好") || !s.completion("nihao").isEmpty())
+            throw new AssertionError("partial selection");
         MixedWords m=new MixedWords();
         m.load(new FileInputStream(args[0]+"/mixed.tsv"));
         for (String pair : new String[]{"ni 你","hao 好","nihao 你好","cg 成功","cgong 成功","zgr 中国人","chengong 成功"}) {

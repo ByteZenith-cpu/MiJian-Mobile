@@ -46,6 +46,16 @@ static void put(JNIEnv *env, jobjectArray result, int index, const char *text) {
     (*env)->DeleteLocalRef(env, value);
 }
 
+// Only requested for a partial full-pinyin selection.
+JNIEXPORT jstring JNICALL Java_fun_mijian_ime_Pinyin_preedit(JNIEnv *env, jclass type) {
+    RIME_STRUCT(RimeContext, ctx);
+    if (!api->get_context(session, &ctx)) return NULL;
+    const char *text = ctx.composition.preedit;
+    jstring result = text ? (*env)->NewStringUTF(env, text) : NULL;
+    api->free_context(&ctx);
+    return result;
+}
+
 // Result contains committed text, raw spelling and the current page.
 JNIEXPORT jobjectArray JNICALL Java_fun_mijian_ime_Pinyin_step(JNIEnv *env, jclass type, jint key) {
     if (key == 0) api->clear_composition(session);
