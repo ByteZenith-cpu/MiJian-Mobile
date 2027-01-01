@@ -20,6 +20,10 @@ public final class VoiceCodes {
     public static final int DECODE_FAILED = 8;
     public static final int CANCELLED = 9;
     public static final int STORAGE_FAILED = 10;
+    public static final int NOT_ALLOWED = 11;
+    public static final int COMPOSING = 12;
+    public static final int PERMISSION_NEEDED = 13;
+    public static final int MIC_MUTED = 14;
 
     private VoiceCodes() {}
 }

@@ -436,9 +436,12 @@ public class Demo extends Activity {
                 getSharedPreferences("learned",0).edit().clear().apply(); tip("已清空");
             }).show()).setText("›");
         LinearLayout offline=section(page,"离线语音");
-        text(offline,"APK 不含模型权重。用本地 ZIP 导入后，键盘工具栏出现语音入口；全程不联网。",12,muted);
+        text(offline,"APK 不含模型权重。导入本地 ZIP 并授权麦克风后，在键盘长按空格说话、松手转文字、上滑取消；全程不联网。",12,muted);
         TextView modelStatus=linkRow(offline,"语音模型管理",()->startActivity(new Intent(this,VoiceModelActivity.class)));
         sync.add(()->modelStatus.setText(fun.mijian.ime.voice.ModelStore.shared(this).statusShort()+"  ›"));
+        TextView micStatus=linkRow(offline,"麦克风权限",()->startActivity(new Intent(this,VoicePermissionActivity.class)));
+        sync.add(()->micStatus.setText((checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                ==android.content.pm.PackageManager.PERMISSION_GRANTED ? "已授权" : "未授权，点此开启")+"  ›"));
         SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->sync.forEach(Runnable::run);
         sync.forEach(Runnable::run);
         refreshSettings=()->sync.forEach(Runnable::run);

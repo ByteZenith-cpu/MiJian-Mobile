@@ -23,17 +23,20 @@ public final class AndroidRecorder implements VoiceRecorder {
     @Override public synchronized boolean start() {
         stopped = false;
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        if (min <= 0) return false;
+        if (min <= 0) { release(); return false; }
         int bytes = Math.max(min * 2, 6400);
         try {
             record = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bytes);
-        } catch (Throwable t) { record = null; return false; }
-        if (record.getState() != AudioRecord.STATE_INITIALIZED) return false;
-        if (audioManager != null && audioManager.isMicrophoneMute()) return false;
+        } catch (Throwable t) { release(); return false; }
+        if (record.getState() != AudioRecord.STATE_INITIALIZED) { release(); return false; }
+        if (audioManager != null && audioManager.isMicrophoneMute()) {
+            release();
+            throw new VoiceFailure(VoiceCodes.MIC_MUTED);
+        }
         try { record.startRecording(); }
-        catch (Throwable t) { return false; }
-        if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) return false;
+        catch (Throwable t) { release(); return false; }
+        if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) { release(); return false; }
         raw = new short[3200];
         return true;
     }

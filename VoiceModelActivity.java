@@ -97,7 +97,7 @@ public final class VoiceModelActivity extends Activity {
     private void refresh() {
         ModelStore.ModelFiles files = store.ready();
         status.setText(files == null
-                ? "安装状态：未安装（键盘可正常使用，语音按钮会提示导入）"
+                ? "安装状态：未安装（键盘可正常使用，长按空格会提示导入）"
                 : "安装状态：" + store.statusShort() + " · 修订 " + files.revision.substring(0, 8));
     }
 
@@ -137,7 +137,7 @@ public final class VoiceModelActivity extends Activity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 refresh();
-                tip(resultCode == VoiceCodes.OK ? "模型已安装，回到键盘即可使用"
+                tip(resultCode == VoiceCodes.OK ? "模型已安装，回到键盘长按空格说话"
                         : message(resultCode));
             });
         }, "mijian-voice-import").start();

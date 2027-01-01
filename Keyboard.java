@@ -158,6 +158,9 @@ public class Keyboard extends InputMethodService implements VoiceEnvironment {
         try {
             startActivity(new Intent(this,VoicePermissionActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException restricted) { /* manual input remains available */ }
+        } catch (RuntimeException restricted) {
+            android.widget.Toast.makeText(this,"无法打开麦克风授权，请在密笺设置中开启权限",
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 }

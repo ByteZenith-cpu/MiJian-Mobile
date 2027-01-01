@@ -58,6 +58,7 @@ public final class Voice {
 
     static final class Target implements VoiceTarget {
         boolean allowed = true, privateMode;
+        int blockCode = VoiceCodes.NOT_ALLOWED;
         final Sinks sinks = new Sinks();
         int commits, hostPlaintextCalls, draftAppends, learningWrites;
         int lastState = VoiceCodes.IDLE, lastCode = VoiceCodes.OK;
@@ -67,6 +68,7 @@ public final class Voice {
         boolean toolbarRecording, autoReadBlocked;
         String delivered = "";
         @Override public boolean voiceInputAllowed() { return allowed; }
+        @Override public int voiceBlockCode() { return blockCode; }
         @Override public boolean voicePrivateMode() { return privateMode; }
         @Override public void voiceDeliver(String text) {
             int hostBefore = sinks.hostTexts.size();

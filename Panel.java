@@ -11,7 +11,17 @@ final class Panel extends LinearLayout {
         void insert(String text);
         boolean erase();
     }
+    /** Voice gesture callbacks supplied by SecureBar; no InputConnection or draft access. */
+    interface VoiceControl {
+        /** Long-press threshold reached: returns true when a voice session started. */
+        boolean voiceBegin();
+        /** Upward slide or touch cancellation: discard the current result. */
+        void voiceCancel();
+        /** Release after an active voice session: stop capture and decode the tail. */
+        void voiceFinish();
+    }
     private final Target target;
+    private final VoiceControl voiceControl;
     private final CandidateBar bar;
     private boolean chinese = true, numbers, composing;
     private final Shift shift=new Shift();
@@ -39,9 +49,10 @@ final class Panel extends LinearLayout {
     void finish() { stopDelete(); hints.clear(); update(0); }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
-    Panel(Context context, Target target) {
+    Panel(Context context, Target target, VoiceControl voiceControl) {
         super(context);
         this.target = target;
+        this.voiceControl = voiceControl;
         setOrientation(VERTICAL);
         setBackgroundColor(0xffeaf0fa);
         setPadding(dp(2),0,dp(2),dp(6));
@@ -176,10 +187,18 @@ final class Panel extends LinearLayout {
             button.setOnLongClickListener(v->{ tap(alt); return true; });
         }
         button.setGravity(Gravity.CENTER);
-        button.setText(label.equals("⇧") && shift.locked ? "⇪" : label);
+        if (label.equals("空格")) {
+            android.text.SpannableStringBuilder title = new android.text.SpannableStringBuilder("空格\n长按说话");
+            title.setSpan(new android.text.style.RelativeSizeSpan(0.72f),3,title.length(),0);
+            button.setText(title);
+            button.setTextSize(14);
+            button.setContentDescription("空格，长按说话");
+        } else {
+            button.setText(label.equals("⇧") && shift.locked ? "⇪" : label);
+            button.setTextSize(label.length()>1 ? 15 : 19);
+        }
         boolean accent = label.equals("回车") || (label.equals("⇧") && shift.active);
         button.setTextColor(accent ? (theme==1 ? 0xff101113 : -1) : theme==1 ? -1 : 0xff152344);
-        button.setTextSize(label.length()>1 ? 15 : 19);
         GradientDrawable base = new GradientDrawable();
         base.setCornerRadius(dp(7));
         int special=theme==1 ? 0xff44464b : theme==2 ? 0xffe1e3e6 : theme==3 ? 0xffaeb2ba :
@@ -189,6 +208,52 @@ final class Panel extends LinearLayout {
         button.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x554065cf),base,null));
         button.setOnClickListener(v -> tap(label));
+        if (label.equals("空格")) button.setOnTouchListener((v,event)->{
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    stopDelete();
+                    spaceHeld=v;
+                    spaceDownY=event.getY();
+                    spaceLongFired=false;
+                    spaceVoiceStarted=false;
+                    v.setPressed(true);
+                    postDelayed(spaceLongPress,android.view.ViewConfiguration.getLongPressTimeout());
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (spaceHeld!=v) break;
+                    if (!spaceLongFired) {
+                        // Sliding before the threshold cancels the pending voice start and click.
+                        if (event.getX()<0 || event.getX()>=v.getWidth() || event.getY()<0
+                                || event.getY()>=v.getHeight() || Math.abs(event.getY()-spaceDownY)>dp(12)) {
+                            removeCallbacks(spaceLongPress);
+                            spaceLongFired=true;
+                            v.setPressed(false);
+                        }
+                    } else if (spaceVoiceStarted) {
+                        boolean up=spaceDownY-event.getY()>dp(28);
+                        boolean off=event.getX()<-dp(8) || event.getX()>v.getWidth()+dp(8)
+                                || event.getY()<-dp(8) || event.getY()>v.getHeight()+dp(8);
+                        if (up || off) clearSpace(true);
+                    }
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                    if (spaceHeld!=v) break;
+                    boolean started=spaceVoiceStarted;
+                    boolean fired=spaceLongFired;
+                    clearSpace(false);
+                    if (started) {
+                        if (voiceControl!=null) voiceControl.voiceFinish();
+                    } else if (!fired) {
+                        v.performClick();
+                    }
+                    break;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                case android.view.MotionEvent.ACTION_POINTER_DOWN:
+                    if (spaceHeld==v) clearSpace(true);
+                    break;
+            }
+            return true;
+        });
         if (label.equals("⌫")) button.setOnTouchListener((v,event)->{
             switch (event.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
@@ -216,8 +281,25 @@ final class Panel extends LinearLayout {
         row.addView(button,params);
     }
 
-    private android.view.View held;
-    private boolean repeated;
+    private android.view.View held,spaceHeld;
+    private boolean repeated,spaceLongFired,spaceVoiceStarted;
+    private float spaceDownY;
+    private final Runnable spaceLongPress=new Runnable() {
+        public void run() {
+            if (spaceHeld==null || !isShown() || !isAttachedToWindow()) return;
+            spaceLongFired=true;
+            spaceVoiceStarted=voiceControl!=null && voiceControl.voiceBegin();
+        }
+    };
+    private void clearSpace(boolean cancelVoice) {
+        removeCallbacks(spaceLongPress);
+        boolean active=spaceVoiceStarted;
+        if (spaceHeld!=null) spaceHeld.setPressed(false);
+        spaceHeld=null;
+        spaceLongFired=false;
+        spaceVoiceStarted=false;
+        if (cancelVoice && active && voiceControl!=null) voiceControl.voiceCancel();
+    }
     private final Runnable repeat=new Runnable() {
         public void run() {
             if (held==null || !isShown() || !isAttachedToWindow()) { stopDelete(); return; }
@@ -242,6 +324,7 @@ final class Panel extends LinearLayout {
         if (held!=null) held.setPressed(false);
         held=null;
         repeated=false;
+        clearSpace(true);
     }
     @Override protected void onDetachedFromWindow() { stopDelete(); super.onDetachedFromWindow(); }
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -275,8 +358,10 @@ final class Panel extends LinearLayout {
     }
 
     boolean pending() { return composing; }
+    boolean hasComposition() { return composing; }
+    boolean isSensitive() { return sensitive; }
     boolean allowAutoRead() { return !sensitive && !composing && held==null && !bar.expanded(); }
-    /** Minimal read-only hook for the voice entry: sensitive box, password and unfinished spelling block it. */
+    /** Minimal read-only hook for the voice gesture: sensitive box, password and unfinished spelling block it. */
     boolean allowVoice() { return allowAutoRead(); }
 
     private void tap(String key) {

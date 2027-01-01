@@ -65,28 +65,35 @@ public final class VoiceHost implements VoiceCallback {
         cancel();
     }
 
-    public void start() {
-        if (target == null || !controller.idle()) return;
-        if (!env.windowVisible() || !env.inputReady() || env.keyguardLocked()) return;
-        if (!target.voiceInputAllowed()) return;
+    /** Main-thread entry from the long-press space gesture. No silent rejection. */
+    public int requestStart() {
+        if (target == null) return reject(VoiceCodes.NOT_ALLOWED);
+        if (!controller.idle()) return reject(VoiceCodes.BUSY);
+        if (env.keyguardLocked() || !env.windowVisible() || !env.inputReady())
+            return reject(VoiceCodes.NOT_ALLOWED);
+        if (!target.voiceInputAllowed()) return reject(target.voiceBlockCode());
         ModelStore.ModelFiles files = store.ready();
-        if (files == null) {
-            if (target != null) target.voiceState(VoiceCodes.IDLE, VoiceCodes.NO_MODEL);
-            return;
-        }
+        if (files == null) return reject(VoiceCodes.NO_MODEL);
         if (!env.microphoneGranted()) {
             env.requestMicrophone();
-            return;
+            return reject(VoiceCodes.PERMISSION_NEEDED);
         }
-        if (!store.tryAcquire()) {
-            if (target != null) target.voiceState(VoiceCodes.IDLE, VoiceCodes.BUSY);
-            return;
-        }
+        if (!store.tryAcquire()) return reject(VoiceCodes.BUSY);
         guardHeld = true;
         long id = ids.getAndIncrement();
         binding.bind(id, env.inputGeneration(), target.voicePrivateMode(), version(), target);
         controller.start(id, files.dir.getAbsolutePath());
+        return VoiceCodes.OK;
     }
+
+    private int reject(int code) {
+        VoiceTarget current = target;
+        if (current != null) current.voiceState(VoiceCodes.IDLE, code);
+        return code;
+    }
+
+    /** Retained for JVM tests; callers that need the reason use requestStart(). */
+    public void start() { requestStart(); }
 
     public void stop() { controller.stop(); }
 

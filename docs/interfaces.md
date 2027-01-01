@@ -10,9 +10,9 @@
 - DictionaryActivity 不对外导出。用户明确保存或导入才写应用私有 custom_words/tsv 偏好。与 learned、联系人、密钥隔离，不从正文学习。Panel.reset 读取快照，非敏感中文候选中按原始编码完全匹配，排在系统候选之前，经 Target.insert 分流，不进入普通学习。无新增权限。
 - CustomWords.entry 规范为小写英文字母编码（1–48）及词条（1–64 个码点，不含控制符）。同码可有多词，手工添加或编辑的排前。UTF-8 TXT/TSV 每行「编码 + 制表符或空格 + 词条」，如 `zxy 张小艺`。支持 BOM、空行、# 注释及汉字在前的反向列。导出统一制表符。导入上限 2 MB，合并后最多 5000 条；完整校验后去重合并，失败保留原表。导出是明文，文件位置由用户选择。
 
-## 1.0.10 离线语音增量接口（测试版）
+## 1.0.11 离线语音增量接口（预发布）
 
-以下接口只在本地测试包 `MiJian-Mobile-1.0.10-voice-test-r3.apk`（前两轮为 `MiJian-Mobile-1.0.10-voice-test-r2.apk` 与 `MiJian-Mobile-1.0.10-voice-test.apk`）中提供，未合入正式发布。APK 不含模型权重，无 INTERNET 权限，不新增后台服务。
+以下接口在本地测试包 `MiJian-Mobile-1.0.11-voice.apk`（前序为 `MiJian-Mobile-1.0.10-voice-test-r3.apk`、r2 与 r1）中提供，未合入正式发布。APK 不含模型权重，无 INTERNET 权限，不新增后台服务。
 
 | 任务 | 实现 | 调用方向与边界 |
 |---|---|---|
@@ -23,10 +23,11 @@
 | 模型包校验与原子切换 | [voice/ModelManifest.java](../voice/ModelManifest.java)、[voice/ModelArchive.java](../voice/ModelArchive.java)、[voice/ModelStore.java](../voice/ModelStore.java) | 应用内预置可信 SHA-256 清单，导入/删除/识别互斥，成功后原子切换 |
 | 权限与模型管理界面 | [VoicePermissionActivity.java](../VoicePermissionActivity.java)、[VoiceModelActivity.java](../VoiceModelActivity.java)、[Demo.java](../Demo.java) | 均非导出；复用 DictionaryActivity 的 ACTION_OPEN_DOCUMENT 方式选择本地 ZIP |
 
-- SecureBar 工具栏在普通与密信模式均增加「🎙 语音」入口，录音时改为「■ 停止」「✕ 取消」，仍保留模式标识与收起。Panel 新增只读 `allowVoice()`，复用敏感框、密码、组词与展开候选判断；组词时提示先选词并保留拼写。
-- 敏感框、密码、无有效编辑器、锁屏、读信、组词或候选展开时禁止启动。录音及收尾期间 `checkClipboard` 跳过自动读信；手动读信、模式切换、收起、切换键盘、视图移除、reset、finish 先同步 `VoiceHost.invalidate()` 或 `cancel()`。
-- 普通模式最终文本只走一次 `SecureBar.insert(String)` → `editor.insert`；密信模式只追加内存 draft 并刷新本地预览，不提交宿主、不写 setComposingText、剪贴板、日志、偏好或学习词库。加密仍由用户点击原「加密 ↑」按钮，经 `Mail.send` 成功后提交 MJA1.。
-- 错误只以 `VoiceCodes` 整数码向上传递（NO_MODEL、BUSY、UNSUPPORTED_ABI、ENGINE_FAILED、PERMISSION_DENIED、RECORDER_FAILED、DECODE_FAILED、CANCELLED 等），不含识别正文；`onFinal` 交付前 `VoiceSession.claim` 保证重复与旧会话回调被丢弃。
+- 取消独立「🎙 语音」按钮，空格键标明「长按说话」。Panel 通过 `Panel.VoiceControl`（由 SecureBar 实现）驱动长按手势：达到 `ViewConfiguration.getLongPressTimeout()` 才调用 `voiceBegin()`；短按仍走原 `tap("空格")`（中文首选词、普通空格、英文补空格）。松开且会话已启动调用 `voiceFinish()` 而非点击；上滑、移出键区、ACTION_CANCEL 或多指按下调用 `voiceCancel()` 丢弃结果。
+- 录音及收尾期间 SecureBar 工具栏显示「正在听，松开转文字，上滑取消」或「识别中」，保留模式标识与「✕ 取消」「⌄ 收起」。Panel 新增只读 `allowVoice()`、`hasComposition()`、`isSensitive()`，复用敏感框、密码、组词与展开候选判断；组词时提示先选词并保留拼写。
+- 敏感框、密码、无有效编辑器、锁屏、读信、组词或候选展开时禁止启动，并由 `VoiceTarget.voiceBlockCode()` 给出具体原因码，不再静默返回。录音及收尾期间 `checkClipboard` 跳过自动读信；手动读信、模式切换、收起、切换键盘、视图移除、reset、finish 先同步 `VoiceHost.invalidate()` 或 `cancel()`，并清除长按计时器。
+- 普通模式最终文本只走一次 `SecureBar.insert(String)` → `editor.insert`；密信模式只追加内存 draft 并刷新本地预览，不提交宿主、不写 setComposingText、剪贴板、日志、偏好或学习词库。加密仍由用户点击原「加密 ↑」按钮，经 `Mail.send` 成功后提交 MJA1 密文。
+- 错误只以 `VoiceCodes` 整数码向上传递（NO_MODEL、MODEL_INVALID、BUSY、UNSUPPORTED_ABI、ENGINE_FAILED、PERMISSION_NEEDED、PERMISSION_DENIED、RECORDER_FAILED、MIC_MUTED、DECODE_FAILED、COMPOSING、NOT_ALLOWED、CANCELLED 等），不含识别正文；`VoiceHost.requestStart()` 对所有拒绝路径发出明确状态与提示，`onFinal` 交付前 `VoiceSession.claim` 保证重复与旧会话回调被丢弃。
 
 ## 1.0.4 至 1.0.9 接口变更
 
@@ -83,7 +84,7 @@ Demo.checkUpdates() 由首页「检查更新」触发，通过 ACTION_VIEW 交�
 ## 语音会话与模型包
 
 1. Keyboard.onCreate 建立唯一 VoiceHost 与 VoiceController（VoiceRuntime.create），onStartInputView、视图重建、onFinishInputView、窗口隐藏、熄屏和 onDestroy 递增 inputGeneration 并销毁或取消会话；重建输入视图按 VoiceTarget 实例身份失效。
-2. VoiceHost.start 在主线程检查 controller 空闲、窗口可见、输入就绪、非锁屏、`voiceInputAllowed()`、模型就绪和麦克风授权。缺模型提示「密笺 → 键盘设置 → 离线语音 → 语音模型管理」；未授权则显式启动非导出 VoicePermissionActivity，首次授权后提示回到键盘再次点击，不跨窗口自动录音。模型或控制器忙时返回 BUSY/NO_MODEL。
+2. VoiceHost.requestStart 在主线程检查 controller 空闲、窗口可见、输入就绪、非锁屏、`voiceInputAllowed()`、模型就绪和麦克风授权，所有拒绝均通过 `voiceState(IDLE, code)` 反馈原因（不再静默返回）。缺模型或模型损坏提示「密笺 → 键盘设置 → 离线语音 → 语音模型管理」；未授权则显式启动非导出 VoicePermissionActivity，可跳转密笺系统设置授权，授权后由用户再次长按空格，不跨窗口自动录音。模型或控制器忙时返回 BUSY/NO_MODEL。
 3. 通过 `ModelStore.tryAcquire()` 占位后绑定会话；VoiceController 在后台串行线程准备 SherpaEngine 与 AndroidRecorder，按空闲 → 准备 → 录音 → 收尾 → 空闲/失败推进状态。`stop()` 结束采集并做尾帧解码，`cancel()` 与生命周期中断一律丢弃结果。先同步失效会话，再停止采集、解除阻塞并释放 AudioRecord、识别流、识别器、线程任务和 UI 回调。
    - 模型加载在控制器锁之外进行；随后在同一把锁内原子判定「已取消／已销毁／非准备态 → 不启动录音器」并调用 `start()`，因此 `e.open()` 期间取消的会话不会启动麦克风；取消与启动并发时，要么取消先于闸门（不启动），要么停止紧随启动（不读取、不交付）。`stop()` 对收尾/取消态幂等。
    - `AndroidRecorder.stop()` 解除 `read()` 阻塞并使其返回 -1：正常停止时**保留已喂入引擎的音频**并进入尾帧解码，取消/销毁时丢弃结果，无停止请求的 -1 才报 `RECORDER_FAILED`。`AndroidRecorder.stop()` 不与 `start()`/`release()` 争同一把锁，主线程不等待模型加载或原生释放。

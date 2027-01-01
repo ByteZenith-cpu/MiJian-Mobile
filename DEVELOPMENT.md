@@ -1,6 +1,6 @@
 # MiJian-Mobile 移动端开发指南
 
-当前为 Android 1.0.10，基于 v1.0.9。先查下表和[开发接口](docs/interfaces.md)对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
+当前开发副本为 Android 1.0.11（1011）离线中文语音预发布版，基于 1.0.10（基线 `86164bc`）；长按空格说话与会话边界见[开发接口](docs/interfaces.md)「1.0.11 离线语音增量接口」。先查下表和对应章节，再读相关实现与测试。产品用法见 [README](README.md)，历次变更和验收范围见[变更记录](CHANGELOG.md)。
 
 ## 按任务定位
 

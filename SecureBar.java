@@ -5,7 +5,7 @@ import android.view.*;
 import android.widget.*;
 import fun.mijian.ime.voice.VoiceCodes;
 
-final class SecureBar extends LinearLayout implements Panel.Target, VoiceTarget {
+final class SecureBar extends LinearLayout implements Panel.Target, Panel.VoiceControl, VoiceTarget {
     private final Identity identity;
     private final Panel.Target editor;
     private final VoiceDelivery.Host hostSink;
@@ -58,7 +58,7 @@ final class SecureBar extends LinearLayout implements Panel.Target, VoiceTarget 
         addView(preview);
         menu = new LinearLayout(context);
         addView(menu);
-        panel = new Panel(context,this);
+        panel = new Panel(context,this,this);
         addView(panel);
         this.draftSink = text -> {
             draft.append(text);
@@ -153,10 +153,11 @@ final class SecureBar extends LinearLayout implements Panel.Target, VoiceTarget 
         preview.setHint("密信草稿 · 仅密文上屏");
         preview.setText(draft.toString());
         if (recording()) {
-            // Recording replaces the toolbar: mode stays visible, stop/cancel/collapse remain reachable.
-            TextView label=action(privateMode ? "🔒 密信 · 录音中" : "⌨ 普通 · 录音中",() -> {});
+            // Long-press space drives capture; the toolbar shows live status and cancel/collapse.
+            String status=voiceState==VoiceCodes.FINALIZING ? "识别中" : "正在听，松开转文字，上滑取消";
+            TextView label=action((privateMode ? "🔒 密信 · " : "⌨ 普通 · ")+status,() -> {});
             label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
-            action("■ 停止",voice::stop).setContentDescription("停止录音并上屏");
+            label.setContentDescription(status);
             action("✕ 取消",voice::cancel).setContentDescription("取消录音，不改动草稿");
             action("⌄ 收起",() -> { voice.cancel(); hideKeyboard.run(); });
             return;
@@ -171,7 +172,6 @@ final class SecureBar extends LinearLayout implements Panel.Target, VoiceTarget 
         });
         if (privateMode) action(recipient.isEmpty() ? "选联系人" : (identity.name(recipient).isEmpty() ? "未保存" : identity.name(recipient))+" ▾",this::choose);
         action("读信",()->read(false));
-        action("🎙 语音",voice::start).setContentDescription("离线中文语音输入");
         if (privateMode) action("加密 ↑",this::encrypt);
         else {
             action("切换键盘",() -> { voice.cancel(); getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showInputMethodPicker(); });
@@ -182,9 +182,18 @@ final class SecureBar extends LinearLayout implements Panel.Target, VoiceTarget 
         return voiceState==VoiceCodes.PREPARING || voiceState==VoiceCodes.RECORDING
                 || voiceState==VoiceCodes.FINALIZING;
     }
+    // Panel.VoiceControl: long-press space gestures, never triggered by a short press.
+    @Override public boolean voiceBegin() { return voice.requestStart()==VoiceCodes.OK; }
+    @Override public void voiceCancel() { voice.cancel(); }
+    @Override public void voiceFinish() { voice.stop(); }
+
     @Override public boolean voiceInputAllowed() {
         return !reading && panel.allowVoice() && isShown() && getWindowVisibility()==VISIBLE
                 && !getContext().getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();
+    }
+    @Override public int voiceBlockCode() {
+        if (panel.hasComposition()) return VoiceCodes.COMPOSING;
+        return VoiceCodes.NOT_ALLOWED;
     }
     @Override public boolean voicePrivateMode() { return privateMode; }
     @Override public void voiceDeliver(String text) {
@@ -194,18 +203,39 @@ final class SecureBar extends LinearLayout implements Panel.Target, VoiceTarget 
     @Override public void voiceState(int state,int code) {
         int before=voiceState;
         voiceState=state;
-        if (code==VoiceCodes.NO_MODEL) tip("未安装语音模型：密笺 → 键盘设置 → 离线语音 → 语音模型管理");
-        else if (code==VoiceCodes.BUSY) tip("有语音或模型操作正在进行，请稍后再试");
-        else if (code!=VoiceCodes.OK && code!=VoiceCodes.CANCELLED) tip(voiceError(code));
+        if (code==VoiceCodes.PERMISSION_NEEDED) {
+            tip("请授权麦克风权限，完成后回到键盘再次长按空格说话");
+        } else if (code!=VoiceCodes.OK && code!=VoiceCodes.CANCELLED) {
+            tip(voiceError(code));
+        }
         if (!reading && before!=state) refresh();
     }
     private String voiceError(int code) {
         switch (code) {
-            case VoiceCodes.UNSUPPORTED_ABI: return "当前设备不支持 ARM64 语音运行库";
-            case VoiceCodes.ENGINE_FAILED: return "语音引擎加载失败，可继续手动输入";
-            case VoiceCodes.PERMISSION_DENIED: return "未获得麦克风权限，可继续手动输入";
-            case VoiceCodes.RECORDER_FAILED: return "麦克风不可用或被占用，可继续手动输入";
-            case VoiceCodes.DECODE_FAILED: return "识别未完成，可继续手动输入";
+            case VoiceCodes.NO_MODEL:
+                return "未安装或模型已损坏：密笺 → 键盘设置 → 离线语音 → 语音模型管理";
+            case VoiceCodes.MODEL_INVALID:
+                return "模型包校验失败，请在语音模型管理中重新导入";
+            case VoiceCodes.UNSUPPORTED_ABI:
+                return "当前设备不支持 ARM64 语音运行库";
+            case VoiceCodes.ENGINE_FAILED:
+                return "语音引擎加载失败（模型可能损坏），请重新导入模型";
+            case VoiceCodes.PERMISSION_DENIED:
+                return "未获得麦克风权限：请在密笺 → 键盘设置 → 麦克风权限中授权";
+            case VoiceCodes.RECORDER_FAILED:
+                return "麦克风被占用或不可用，可继续手动输入";
+            case VoiceCodes.MIC_MUTED:
+                return "麦克风已静音或被系统关闭，请取消静音后再次长按空格";
+            case VoiceCodes.DECODE_FAILED:
+                return "识别失败，请重试或继续手动输入";
+            case VoiceCodes.COMPOSING:
+                return "请先完成选词，再长按空格说话（已保留拼写）";
+            case VoiceCodes.NOT_ALLOWED:
+                return "当前输入框或状态禁用语音，可继续手动输入";
+            case VoiceCodes.BUSY:
+                return "有语音或模型操作正在进行，请稍后再试";
+            case VoiceCodes.STORAGE_FAILED:
+                return "模型读取失败，请重试或重新导入";
             default: return "语音不可用，可继续手动输入";
         }
     }
