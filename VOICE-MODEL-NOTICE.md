@@ -1,43 +1,40 @@
 # 离线语音模型包说明
 
-APK 默认**不含**模型权重。语音识别需要用户在应用内导入本地 ZIP，飞行模式下也可完成。
-应用内没有下载器，不申请 INTERNET 权限，不使用系统云识别或任何在线服务。
+Android 1.0.12 支持两种中文流式 Zipformer CTC 模型。APK 不含模型权重；识别在 ARM64 CPU 本地运行，不申请 INTERNET 权限或联网识别。
 
-## 固定版本
+## 小号模型
 
-- 引擎：sherpa-onnx 1.12.13，`sherpa-onnx-static-link-onnxruntime-1.12.13.aar`（ARM64，CPU，静态链接 ONNX Runtime）
-- 模型：`sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01`
-- 模型卡许可：Apache-2.0；修订：`763e4e5169ede1a08c65ee03b20ee6adb797ad0a`
-- 权重：`model.int8.onnx`，26,342,340 字节，SHA-256 `68c9c943840f7d9cf3e8a4970ba50f404feb5277f611fa82b7e72267786fa84a`
-- 词表：`tokens.txt`，13,366 字节，SHA-256 `6fed8c6c248516f38e7faa19404b57413e8ce259f1cbc1fa4aebc86eac32fdfd`
-- 标识：`model.id`，纯文本，内容须等于模型 ID（UTF-8，≤256 字节）
+- 模型 ID：`sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01`
+- 上游修订：`763e4e5169ede1a08c65ee03b20ee6adb797ad0a`；许可：Apache-2.0
+- `model.int8.onnx`：26,342,340 字节；SHA-256 `68c9c943840f7d9cf3e8a4970ba50f404feb5277f611fa82b7e72267786fa84a`
+- `tokens.txt`：13,366 字节；SHA-256 `6fed8c6c248516f38e7faa19404b57413e8ce259f1cbc1fa4aebc86eac32fdfd`
 
-中文流式 Zipformer2 CTC 采用字节级 BPE 解码；按官方示例使用 `model.int8.onnx` 与 `tokens.txt`，
-不需要 `bbpe.model` 或其它文件（`OnlineRecognizerConfig.decodingMethod=greedy_search`）。
+## 大号模型
 
-## ZIP 清单与上限
+- 模型 ID：`sherpa-onnx-streaming-zipformer-ctc-zh-int8-2025-06-30`
+- 上游修订：`f29132af655b91f258800df19c5b5d9b9281a5cd`；许可：Apache-2.0
+- `model.int8.onnx`：162,290,887 字节；SHA-256 `24ffdc19ba9aaed5a6a9beaede1e087745217d82425cf4041bca0c696661801e`
+- `tokens.txt`：20,628 字节；SHA-256 `6193c7ea1c96d0d9a1e9652789b40d13a8a913b434a5451e93158f5a09fd6652`
 
-ZIP 根目录只允许上述三个固定文件名，不允许子目录、绝对路径、路径穿越、重复项、未知项、
-目录项、非 STORED/DEFLATED 方法或加密项。整个压缩包读入上限 40 MiB，解压总量上限 40 MiB，
-`model.int8.onnx` ≤32 MiB，`tokens.txt` ≤64 KiB，`model.id` ≤256 字节，压缩比上限 1000:1。
-读入与解压都按实际字节数设限，导入在应用私有目录暂存，校验通过后才原子切换。
+## 下载与导入
 
-校验**不信任 ZIP 自带摘要**：每个文件的 SHA-256 与 APK 内置的 `ModelManifest` 常量比对，
-`model.id` 与固定模型 ID 比对。取消、异常、空间不足或进程中断时保留上一个可用模型并清理残留。
+1. 安装密笺 Android 1.0.12。下载[大号模型 ZIP](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.12/mijian-voice-model-large-1.12.13.zip)或[小号模型 ZIP](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.11/mijian-voice-model-1.12.13.zip)。
+2. 打开密笺 → 键盘设置 → 离线语音 → 语音模型管理 → 导入本地 ZIP。
+3. 导入任一模型 ZIP 会在内置 ID 和 SHA-256 校验通过后启用，并替换当前模型。校验失败、取消或空间不足时保留旧模型。飞行模式下可导入。
+4. 返回键盘，长按空格进行语音输入。上游大号原始 `.tar.bz2` 不能直接导入，发行页提供的密笺 ZIP 才符合应用格式。
 
-## 本地打包
+## ZIP 格式与边界
 
-`tools/make_voice_model_zip.py` 从已下载的模型目录生成合规 ZIP，同时打印每个文件的 SHA-256：
+ZIP 根目录必须只含 `model.int8.onnx`、`tokens.txt`、`model.id` 三个文件，不允许子目录或未知文件。应用按 `model.id` 选择内置清单，并核对模型和词表摘要。压缩包上限 190 MiB，解压总量上限 180 MiB，模型文件上限 170 MiB，词表上限 64 KiB，ID 上限 256 字节，压缩比上限 1000:1。
 
-~~~
+本地打包命令：
+
+```text
 python tools/make_voice_model_zip.py <模型目录> <输出ZIP路径>
-~~~
+```
 
-模型文件请从上述模型卡自行获取；本项目不分发权重。生成后在
-`密笺 → 键盘设置 → 离线语音 → 语音模型管理 → 导入本地 ZIP` 选择该文件。
+打包后应只包含上述三个固定文件；`model.id` 必须是该模型的精确 ID，摘要需与本文件及 APK 内置清单一致。
 
 ## 许可
 
-sherpa-onnx 1.12.13 与 Kotlin stdlib 1.9.24 为 Apache-2.0，ONNX Runtime 为 MIT，
-模型卡标注 Apache-2.0；全文见随包 `APACHE-2.0.txt`、`ONNXRUNTIME-MIT.txt` 与 `NOTICE.md`。
-本项目整体按 GPL-3.0 分发，随包第三方组件保留各自许可与版权声明。上游不为本产品背书。
+sherpa-onnx 1.12.13 与 Kotlin stdlib 1.9.24 为 Apache-2.0，ONNX Runtime 为 MIT；两种模型卡均标注 Apache-2.0。许可全文见随包 `APACHE-2.0.txt`、`ONNXRUNTIME-MIT.txt` 和 `NOTICE.md`。上游不为本产品背书。

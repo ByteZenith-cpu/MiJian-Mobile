@@ -77,14 +77,14 @@ public final class VoiceModelActivity extends Activity {
 
         status = label("", 15, 0xff284a9d);
         page.addView(status, -1, -2);
-        page.addView(label("模型：" + ModelManifest.MODEL_ID, 14, 0xff182642));
-        page.addView(label("修订：" + ModelManifest.REVISION, 13, 0xff526281));
+        page.addView(label("支持小号中文流式模型（约 26 MiB）和大号中文流式模型（约 155 MiB）。",
+                14, 0xff182642));
         page.addView(label("引擎：sherpa-onnx " + ModelManifest.ENGINE_VERSION
                 + " · ARM64 · CPU · 本地流式", 13, 0xff526281));
         page.addView(label("ZIP 只能含 " + ModelManifest.FILE_MODEL + "、" + ModelManifest.FILE_TOKENS
                 + "、" + ModelManifest.FILE_ID + "，无子目录，上限 "
                 + (ModelManifest.MAX_ARCHIVE / 1024 / 1024) + " MiB。"
-                + "权重与词表按 APK 内置 SHA-256 校验，飞行模式可导入。", 14, 0xff526281));
+                + "按模型 ID 对应的 APK 内置 SHA-256 校验，飞行模式可导入。", 14, 0xff526281));
         page.addView(label("导入会替换当前模型；取消、校验失败或空间不足时保留上一个可用模型。", 13, 0xff526281));
 
         LinearLayout tools = new LinearLayout(this);
@@ -98,7 +98,8 @@ public final class VoiceModelActivity extends Activity {
         ModelStore.ModelFiles files = store.ready();
         status.setText(files == null
                 ? "安装状态：未安装（键盘可正常使用，长按空格会提示导入）"
-                : "安装状态：" + store.statusShort() + " · 修订 " + files.revision.substring(0, 8));
+                : "安装状态：" + (files.id.equals(ModelManifest.SMALL_ID) ? "小号模型" : "大号模型")
+                        + " · " + store.statusShort());
     }
 
     private void pick() {

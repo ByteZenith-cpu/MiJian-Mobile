@@ -47,7 +47,8 @@ public final class VoiceHost implements VoiceCallback {
     public int state() { return state; }
     public boolean active() { return state != VoiceCodes.IDLE; }
 
-    private String version() { return ModelManifest.ENGINE_VERSION + ":" + ModelManifest.REVISION; }
+    private String version() { ModelStore.ModelFiles model = store.ready();
+        return model == null ? ModelManifest.ENGINE_VERSION : ModelManifest.ENGINE_VERSION + model.revision; }
 
     /** A rebuilt input view invalidates by identity as well as by generation. */
     public void attach(VoiceTarget next) {

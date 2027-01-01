@@ -120,24 +120,22 @@ public final class ModelArchive {
                     }
                     if (written != entry.getSize()) throw new VoiceFailure(VoiceCodes.MODEL_INVALID);
                     String sha = hex(digest.digest());
-                    String expected = ModelManifest.expectedSha(name);
-                    if (expected != null && !expected.equals(sha))
-                        throw new VoiceFailure(VoiceCodes.MODEL_INVALID);
                     digests.put(name, sha);
                 }
             }
-            if (!ModelManifest.SHA_MODEL.equals(digests.get(ModelManifest.FILE_MODEL))
-                    || !ModelManifest.SHA_TOKENS.equals(digests.get(ModelManifest.FILE_TOKENS)))
-                throw new VoiceFailure(VoiceCodes.MODEL_INVALID);
-
-            byte[] id = new byte[(int) Math.min(new File(outDir, ModelManifest.FILE_ID).length(), ModelManifest.MAX_ID)];
-            try (InputStream in = new FileInputStream(new File(outDir, ModelManifest.FILE_ID))) {
+            File idFile = new File(outDir, ModelManifest.FILE_ID);
+            byte[] id = new byte[(int) Math.min(idFile.length(), ModelManifest.MAX_ID)];
+            try (InputStream in = new FileInputStream(idFile)) {
                 int read = 0, n;
                 while (read < id.length && (n = in.read(id, read, id.length - read)) != -1) read += n;
                 if (read != id.length) throw new VoiceFailure(VoiceCodes.MODEL_INVALID);
             }
             String label = new String(id, "UTF-8").trim();
-            if (!ModelManifest.MODEL_ID.equals(label)) throw new VoiceFailure(VoiceCodes.MODEL_INVALID);
+            ModelManifest.Spec spec = ModelManifest.forId(label);
+            if (spec == null
+                    || !spec.shaModel.equals(digests.get(ModelManifest.FILE_MODEL))
+                    || !spec.shaTokens.equals(digests.get(ModelManifest.FILE_TOKENS)))
+                throw new VoiceFailure(VoiceCodes.MODEL_INVALID);
             checkCancel(cancel);
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new VoiceFailure(VoiceCodes.MODEL_INVALID);

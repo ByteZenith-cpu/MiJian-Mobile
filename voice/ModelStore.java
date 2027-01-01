@@ -17,10 +17,10 @@ public final class ModelStore {
         public final String id;
         public final String revision;
         public final long bytes;
-        ModelFiles(File dir, long bytes) {
+        ModelFiles(File dir, ModelManifest.Spec spec, long bytes) {
             this.dir = dir;
-            this.id = ModelManifest.MODEL_ID;
-            this.revision = ModelManifest.REVISION;
+            this.id = spec.id;
+            this.revision = spec.revision;
             this.bytes = bytes;
         }
     }
@@ -89,16 +89,17 @@ public final class ModelStore {
         File id = new File(active(), ModelManifest.FILE_ID);
         if (!model.isFile() || !tokens.isFile() || !id.isFile()) return null;
         String key = model.length() + ":" + model.lastModified() + ":"
-                + tokens.length() + ":" + tokens.lastModified() + ":" + id.length();
+                + tokens.length() + ":" + tokens.lastModified() + ":"
+                + id.length() + ":" + id.lastModified();
         synchronized (lock) {
             if (key.equals(verifiedKey)) return verified;
         }
         ModelFiles result = null;
         try {
-            if (sha(model).equals(ModelManifest.SHA_MODEL)
-                    && sha(tokens).equals(ModelManifest.SHA_TOKENS)
-                    && readId(id).equals(ModelManifest.MODEL_ID))
-                result = new ModelFiles(active(), model.length() + tokens.length() + id.length());
+            ModelManifest.Spec spec = ModelManifest.forId(readId(id));
+            if (spec != null && sha(model).equals(spec.shaModel)
+                    && sha(tokens).equals(spec.shaTokens))
+                result = new ModelFiles(active(), spec, model.length() + tokens.length() + id.length());
         } catch (Exception ignored) { result = null; }
         synchronized (lock) { verifiedKey = key; verified = result; }
         return result;
@@ -145,7 +146,6 @@ public final class ModelStore {
                 if (previous.isDirectory() && !active.isDirectory()) previous.renameTo(active);
                 throw new VoiceFailure(VoiceCodes.STORAGE_FAILED);
             }
-            deleteTree(previous);
             synchronized (lock) { verifiedKey = null; verified = null; }
             if (ready() == null) {
                 // Should be unreachable: the archive was already verified byte for byte.
@@ -153,6 +153,7 @@ public final class ModelStore {
                 if (previous.isDirectory()) previous.renameTo(active);
                 throw new VoiceFailure(VoiceCodes.MODEL_INVALID);
             }
+            deleteTree(previous);
         } catch (VoiceFailure failed) {
             code = failed.code;
         } catch (Exception failed) {
