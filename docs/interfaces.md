@@ -1,6 +1,14 @@
-# 密笺移动端 1.0.10 开发接口
+# 密笺移动端 1.0.12 开发接口
 
 适用于包 fun.mijian.ime。跨端兼容契约是名片和私信字节格式。下列 Java 方法为包内开发接口。应用提供 Android 输入法服务及启动页，没有 HTTP 服务、第三方解密 Intent 或导出私钥的接口。
+
+## 1.0.12 离线语音模型
+
+[下载与导入](../README.md#离线语音输入) · [模型 ID 与文件摘要](../VOICE-MODEL-NOTICE.md)
+
+- `ModelManifest.forId` 根据 `model.id` 返回小号或大号模型的校验清单。未知 ID、权重与词表不匹配时，导入返回 `MODEL_INVALID`。
+- `ModelStore.ready()` 返回当前模型的目录、ID、修订和字节数，缺失或校验失败时返回 `null`。每次只启用一个模型，升级后可沿用 1.0.11 的小号模型。
+- `VoiceHost` 使用引擎版本和当前模型修订绑定会话。两款模型共用原有流式识别引擎。
 
 ## 1.0.10 增量接口
 
@@ -10,9 +18,9 @@
 - DictionaryActivity 不对外导出。用户明确保存或导入才写应用私有 custom_words/tsv 偏好。与 learned、联系人、密钥隔离，不从正文学习。Panel.reset 读取快照，非敏感中文候选中按原始编码完全匹配，排在系统候选之前，经 Target.insert 分流，不进入普通学习。无新增权限。
 - CustomWords.entry 规范为小写英文字母编码（1–48）及词条（1–64 个码点，不含控制符）。同码可有多词，手工添加或编辑的排前。UTF-8 TXT/TSV 每行「编码 + 制表符或空格 + 词条」，如 `zxy 张小艺`。支持 BOM、空行、# 注释及汉字在前的反向列。导出统一制表符。导入上限 2 MB，合并后最多 5000 条；完整校验后去重合并，失败保留原表。导出是明文，文件位置由用户选择。
 
-## 1.0.11 离线语音增量接口（预发布）
+## 1.0.11 离线语音增量接口
 
-以下接口在本地测试包 `MiJian-Mobile-1.0.11-voice.apk`（前序为 `MiJian-Mobile-1.0.10-voice-test-r3.apk`、r2 与 r1）中提供，未合入正式发布。APK 不含模型权重，无 INTERNET 权限，不新增后台服务。
+以下接口自 1.0.11 起提供。APK 不含模型权重，无 INTERNET 权限，不新增后台服务。
 
 | 任务 | 实现 | 调用方向与边界 |
 |---|---|---|
@@ -21,7 +29,7 @@
 | 语音状态机与假引擎 | [voice/VoiceController.java](../voice/VoiceController.java)、[voice/VoiceEngine.java](../voice/VoiceEngine.java) | 只接收 start/stop/cancel/destroy，经 VoiceDispatcher 回主线程；只输出状态、最终文本和不含正文的错误码 |
 | 录音与原生适配 | [voice/AndroidRecorder.java](../voice/AndroidRecorder.java)、[voice/SherpaEngine.java](../voice/SherpaEngine.java)、[voice/VoiceRuntime.java](../voice/VoiceRuntime.java) | 16 kHz 单声道 PCM16，后台串行采集与推理；仅在语音会话内加载运行库与模型 |
 | 模型包校验与原子切换 | [voice/ModelManifest.java](../voice/ModelManifest.java)、[voice/ModelArchive.java](../voice/ModelArchive.java)、[voice/ModelStore.java](../voice/ModelStore.java) | 应用内预置可信 SHA-256 清单，导入/删除/识别互斥，成功后原子切换 |
-| 权限与模型管理界面 | [VoicePermissionActivity.java](../VoicePermissionActivity.java)、[VoiceModelActivity.java](../VoiceModelActivity.java)、[Demo.java](../Demo.java) | 均非导出；复用 DictionaryActivity 的 ACTION_OPEN_DOCUMENT 方式选择本地 ZIP |
+| 权限与模型管理界面 | [VoicePermissionActivity.java](../VoicePermissionActivity.java)、[VoiceModelActivity.java](../VoiceModelActivity.java)、[Demo.java](../Demo.java) | 语音权限与模型管理活动均非导出。复用 DictionaryActivity 的 ACTION_OPEN_DOCUMENT 方式选择本地 ZIP |
 
 - 取消独立「🎙 语音」按钮，空格键标明「长按说话」。Panel 通过 `Panel.VoiceControl`（由 SecureBar 实现）驱动长按手势：达到 `ViewConfiguration.getLongPressTimeout()` 才调用 `voiceBegin()`；短按仍走原 `tap("空格")`（中文首选词、普通空格、英文补空格）。松开且会话已启动调用 `voiceFinish()` 而非点击；上滑、移出键区、ACTION_CANCEL 或多指按下调用 `voiceCancel()` 丢弃结果。
 - 录音及收尾期间 SecureBar 工具栏显示「正在听，松开转文字，上滑取消」或「识别中」，保留模式标识与「✕ 取消」「⌄ 收起」。Panel 新增只读 `allowVoice()`、`hasComposition()`、`isSensitive()`，复用敏感框、密码、组词与展开候选判断；组词时提示先选词并保留拼写。
@@ -91,7 +99,7 @@ Demo.checkUpdates() 由首页「检查更新」触发，通过 ACTION_VIEW 交�
    - `VoiceController.setReleaseHook` 携带会话号，在引擎与录音器释放完成后向主线程投递 `ReleaseHook.onReleased(session)`；`VoiceHost` 的 `ModelStore` 占位锁保持到该回调，取消/销毁不提前释放，避免导入与识别并发。迟到的旧会话释放钩子不会释放新会话的占位锁。
    - 启动闸门被拒（模型加载期间取消或停止）时 `run()` 不再提前 `return`，而是跳过录音与收尾后走统一尾部。所有退出路径（闸门被拒、取消、销毁、故障、正常完成）都在后台释放完两个原生持有者之后投递一次 `IDLE`，且仅当 `session` 仍属于该 worker 时发送；`VoiceHost.onState` 对 `IDLE` 也用 `VoiceSession.matches` 复核。旧回调因此不会把新会话置为空闲、不会提前恢复自动读信或释放新会话的占位锁。工具栏据此退回普通态，`checkClipboard` 的 `voice.active()` 门控同时解除。
 4. SherpaEngine 使用官方 `OnlineRecognizer`/`OnlineStream` Java API，`OnlineStream.acceptWaveform(float[], int)` 第二参数是采样率而非样本数。上游实测：停止后仅 `inputFinished()` 会丢尾字，需在 inputFinished 之后补 ≥0.5 s 尾端静音再解码；模型需 `model.int8.onnx` 与 `tokens.txt`，不依赖 bbpe.model。引擎调试输出关闭。
-5. 模型 ZIP 只允许固定文件名 `model.int8.onnx`、`tokens.txt`、`model.id`；拒绝路径穿越、重复项、未知项、目录项、异常压缩比、超单项与超总量解压（MAX_ARCHIVE/MAX_TOTAL 均 40 MiB）。按实际读入字节核对应用内预置 SHA-256 与大小，ZIP 自带摘要不参与信任。校验成功后在应用私有 `filesDir/voice` 原子切换；取消、异常、空间不足或中断保留上一个可用模型并清理暂存。飞行模式下可导入本地文件，无广泛存储权限，不长期保留 URI 授权。
+5. 模型 ZIP 只允许固定文件名 `model.int8.onnx`、`tokens.txt`、`model.id`；拒绝路径穿越、重复项、未知项、目录项、异常压缩比、超单项与超总量解压（ZIP 上限 190 MiB，解压总量上限 180 MiB，权重上限 170 MiB，词表上限 64 KiB，ID 上限 256 字节）。按实际读入字节核对应用内预置 SHA-256 与大小，ZIP 自带摘要不参与信任。校验成功后在应用私有 `filesDir/voice` 原子切换；取消、异常、空间不足或中断保留上一个可用模型并清理暂存。飞行模式下可导入本地文件，无广泛存储权限，不长期保留 URI 授权。
 6. VoiceHost.onFinal 回到主线程，复核会话号、键盘实例、输入框代次、模式、模型版本、窗口、锁屏和允许输入，再由 `VoiceSession.claim` 保证只交付一次；空结果、旧回调、重复回调全部丢弃。语音取消不动已有草稿；切换输入框、退出或熄屏沿用原有草稿清理规则。
 7. `VoiceDelivery.java` 是 `SecureBar.insert(String)` 的纯 Java 路由核心：普通模式只调用宿主 `insert`（`InputConnection.commitText`），密信模式只追加内存 `draft`；不经过宿主组合文本、剪贴板、`NameHints` 学习、日志或候选链路。JVM 测试用同一路由核心与可观测接收器驱动 `VoiceHost.onFinal` 的实际交付路径，并以普通模式作阳性对照。
 

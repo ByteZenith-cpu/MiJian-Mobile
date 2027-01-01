@@ -8,7 +8,7 @@
 
 An open-source, offline Android keyboard for encrypted private messages, compatible with MiJian desktop.
 
-**[下载 Android 1.0.12 · APK](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/tag/v1.0.12)**
+**[下载 Android 1.0.12 · APK](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.12/MiJian-Mobile-1.0.12-voice.apk)** · [发行说明](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/tag/v1.0.12) · [语音输入指南](#离线语音输入)
 
 Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
@@ -34,7 +34,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
 ## 当前功能
 
-| 功能 | Android 1.0.10 |
+| 功能 | Android 1.0.12 |
 | --- | --- |
 | 离线输入 | 基于 Rime 的中文全拼、六种双拼、候选词与中英切换 |
 | 普通 / 密信模式 | 支持在同一键盘内切换 |
@@ -43,6 +43,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 写信 | 选择联系人，在键盘草稿区输入并加密 |
 | 读信与回复 | 复制完整私信后在键盘内解密，可复制正文或回复发件人 |
 | 桌面端互通 | 兼容支持 MJA1. 的桌面端一对一私信 |
+| 离线语音 | 长按空格说话，松手转文字，上滑取消。支持大小两款中文模型。 |
 | 网络权限 | 应用未申请 Android 网络权限 |
 | 群聊、密件、备忘录、密钥迁移、云同步 | 暂未支持 |
 
@@ -93,7 +94,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 两部安卓手机 | 互换手机名片并核对安全码，再选择联系人 |
 | 同一人拥有多台设备 | 当前每台设备独立保管密钥，暂不支持统一身份或迁移 |
 
-应使用支持 MJA1. 协议的桌面版。桌面版的群信、密件和个人备忘录暂不能在安卓 1.0.10 中直接使用。
+应使用支持 MJA1. 协议的桌面版。桌面版的群信、密件和个人备忘录暂不能在安卓 1.0.12 中直接使用。
 
 [桌面版下载](https://github.com/ByteZenith-cpu/MiJian-Crypto/releases) · [桌面图文指南](https://github.com/ByteZenith-cpu/MiJian-Crypto/blob/main/GUIDE.md)
 
@@ -117,7 +118,7 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 长期私钥泄露 | 尚未实现前向保密，历史密文可能被解密 |
 | 重放旧密文 | 能解密不代表对方刚刚发送了这条消息 |
 | 普通模式或其他键盘输入 | 明文可能被当前输入法及聊天应用处理 |
-| 文件、图片、群信 | 尚不在安卓 1.0.10 支持范围内 |
+| 文件、图片、群信 | 尚不在安卓 1.0.12 支持范围内 |
 | 离线语音录音 | 只在用户主动录音时采集于内存，不保存、不上传；识别文本可能进入普通模式的宿主输入框或密信草稿，风险与手动输入相同 |
 
 当前版本尚未完成独立安全审计。请妥善保管本机身份，勿向任何人发送私钥。密笺用于保护合法的非国家秘密信息。
@@ -150,7 +151,12 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
 Android 1.0.12 支持小号和大号中文流式模型。识别完全在本机 ARM64 CPU 上完成；APK 不含模型权重，也没有网络权限或应用内下载器。模型需从发行页单独下载并导入。
 
-1. 安装 v1.0.12 APK 后，下载[大号模型 ZIP](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.12/mijian-voice-model-large-1.12.13.zip)或[小号模型 ZIP](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.11/mijian-voice-model-1.12.13.zip)。
+| 模型下载 | ZIP 大小 | 选择建议 |
+| --- | ---: | --- |
+| [小号模型](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.11/mijian-voice-model-1.12.13.zip) | 19.1 MiB | 占用空间少，已安装的用户可继续使用 |
+| [大号模型](https://github.com/ByteZenith-cpu/MiJian-Mobile/releases/download/v1.0.12/mijian-voice-model-large-1.12.13.zip) | 155 MiB | 需要 1.0.12，适合希望尝试更大模型的用户 |
+
+1. 安装或覆盖升级到 1.0.12，任选上表一个 ZIP 下载到手机，无需解压。切换模型时重新导入另一个 ZIP。
 2. 打开密笺 →「键盘设置」→「离线语音」→「语音模型管理」，用系统文件选择器导入 ZIP。页面会显示当前模型；导入另一模型会在校验成功后替换它，失败时保留原模型。飞行模式下也能导入。同页「麦克风权限」可查看并开启授权；权限被拒绝时可进入密笺系统设置开启。
 3. 回到键盘，空格键标有「长按说话」。短按空格保持原有首选词、普通空格与英文补空格行为；按住空格达到系统长按阈值才开始录音，并显示「正在听，松开转文字，上滑取消」。首次长按若无权限会引导授权，授权后回到键盘再次长按即可，不跨窗口自动录音。
 4. 松手后停止采集、处理尾帧并显示「识别中」，最终文字只插入一次：普通模式沿原有输入路径上屏，密信模式只追加到内存草稿并刷新预览，仍需用户主动点「加密 ↑」才会生成并提交 MJA1 密文。上滑取消、触摸取消、切换输入框、切换模式、收起键盘或熄屏均丢弃本次结果且保留已有草稿；长按后松手不再触发空格或选词。
