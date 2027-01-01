@@ -276,6 +276,8 @@ final class Panel extends LinearLayout {
 
     boolean pending() { return composing; }
     boolean allowAutoRead() { return !sensitive && !composing && held==null && !bar.expanded(); }
+    /** Minimal read-only hook for the voice entry: sensitive box, password and unfinished spelling block it. */
+    boolean allowVoice() { return allowAutoRead(); }
 
     private void tap(String key) {
         switch (key) {

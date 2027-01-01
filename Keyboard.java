@@ -1,26 +1,39 @@
 package fun.mijian.ime;
 
+import android.content.Intent;
 import android.inputmethodservice.InputMethodService;
 import android.view.View;
 import android.view.inputmethod.*;
 import android.widget.*;
 
-public class Keyboard extends InputMethodService {
+import fun.mijian.ime.voice.ModelStore;
+import fun.mijian.ime.voice.VoiceRuntime;
+
+public class Keyboard extends InputMethodService implements VoiceEnvironment {
     private FrameLayout host;
     private SecureBar panel;
     private final ModeMemory modes=new ModeMemory();
+    private int generation;
+    private boolean windowShown;
+    private VoiceHost voice;
     private final android.content.BroadcastReceiver screenOff=new android.content.BroadcastReceiver() {
         @Override public void onReceive(android.content.Context context,android.content.Intent intent) {
             modes.select(false,0);
+            generation++;
+            if (voice!=null) voice.destroy();
             if (panel!=null) panel.finish();
         }
     };
     @Override public void onCreate() {
         super.onCreate();
+        voice=new VoiceHost(this,ModelStore.shared(this));
+        voice.attachController(VoiceRuntime.create(this,voice));
         registerReceiver(screenOff,new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
     }
     @Override public boolean onEvaluateFullscreenMode() { return false; }
     @Override public View onCreateInputView() {
+        generation++;
+        if (voice!=null) voice.destroy();
         if (panel!=null) panel.finish();
         panel=null;
         host = new FrameLayout(this);
@@ -63,7 +76,7 @@ public class Keyboard extends InputMethodService {
                     sendDownUpKeyEvents(67);
                     return before!=null;
                 }
-            },identity,modes,()->requestHideSelf(0));
+            },identity,modes,()->requestHideSelf(0),voice);
             current.removeAllViews();
             current.addView(panel);
             panel.reset(getCurrentInputEditorInfo());
@@ -86,31 +99,65 @@ public class Keyboard extends InputMethodService {
         if (host.getPaddingBottom()!=pad) host.setPadding(0,0,0,pad);
     }
     @Override public void onWindowShown() {
+        windowShown=true;
         super.onWindowShown();
         if (panel!=null) panel.watch();
     }
     @Override public void onWindowHidden() {
+        windowShown=false;
+        generation++;
+        if (voice!=null) voice.cancel();
         if (panel!=null) panel.finish();
         super.onWindowHidden();
     }
     @Override public void onStartInput(EditorInfo info,boolean restarting) {
+        generation++;
+        if (voice!=null) voice.cancel();
         if (panel!=null) panel.finish();
         super.onStartInput(info,restarting);
     }
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+        generation++;
         super.onStartInputView(info,restarting);
         fitNavigation();
+        if (voice!=null) voice.cancel();
         if (panel != null) panel.reset(info);
     }
     @Override public void onFinishInputView(boolean finishing) {
+        generation++;
+        if (voice!=null) voice.cancel();
         if (panel != null) panel.finish();
         Pinyin.clear();
         super.onFinishInputView(finishing);
     }
     @Override public void onDestroy() {
+        generation++;
+        if (voice!=null) voice.destroy();
         if (panel!=null) panel.finish();
+        panel=null;
         unregisterReceiver(screenOff);
         host = null;
         super.onDestroy();
+    }
+
+    // VoiceEnvironment: read-only view of the service, never an InputConnection.
+    @Override public int inputGeneration() { return generation; }
+    @Override public boolean windowVisible() { return windowShown && isInputViewShown(); }
+    @Override public boolean inputReady() {
+        return windowVisible() && getCurrentInputConnection()!=null;
+    }
+    @Override public boolean keyguardLocked() {
+        android.app.KeyguardManager guard=getSystemService(android.app.KeyguardManager.class);
+        return guard!=null && guard.isKeyguardLocked();
+    }
+    @Override public boolean microphoneGranted() {
+        return checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    @Override public void requestMicrophone() {
+        try {
+            startActivity(new Intent(this,VoicePermissionActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException restricted) { /* manual input remains available */ }
     }
 }

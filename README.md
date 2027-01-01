@@ -117,7 +117,8 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 | 长期私钥泄露 | 尚未实现前向保密，历史密文可能被解密 |
 | 重放旧密文 | 能解密不代表对方刚刚发送了这条消息 |
 | 普通模式或其他键盘输入 | 明文可能被当前输入法及聊天应用处理 |
-| 文件、图片、语音、群信 | 尚不在安卓 1.0.10 支持范围内 |
+| 文件、图片、群信 | 尚不在安卓 1.0.10 支持范围内 |
+| 离线语音测试版的录音 | 只在用户主动录音时采集于内存，不保存、不上传；识别文本可能进入普通模式的宿主输入框或密信草稿，风险与手动输入相同 |
 
 当前版本尚未完成独立安全审计。请妥善保管本机身份，勿向任何人发送私钥。密笺用于保护合法的非国家秘密信息。
 
@@ -144,6 +145,17 @@ Android 9 及以上 · ARM64 · 离线全拼与双拼 · GPL-3.0 开源
 
 - 通讯录姓名联想默认关闭。开启并授权后读取显示姓名，在内存中按全码和首字母匹配，例如 zs → 张三。多音字可能匹配不准。
 - 普通输入记忆默认关闭。开启后，本机应用私有存储以明文保存选过的中文短词和频次，包括主动选中的姓名。常选李四后，ls 会优先提示李四。密信模式不学习。可在键盘设置里清空记忆。
+
+## 离线语音输入（本地测试版）
+
+此功能仅在本仓库的本地测试包中提供，尚未正式发布。语音识别完全在本机 CPU 上完成，APK 不含模型权重，也没有网络权限或应用内下载器；需要另行导入合规的本地模型 ZIP。
+
+1. 安装测试 APK 后，打开密笺 →「键盘设置」→「离线语音」→「语音模型管理」，用系统文件选择器选中本地 `mijian-voice-model-1.12.13.zip`。界面显示版本与安装状态，支持替换和删除。飞行模式下也能导入。
+2. 回到键盘，工具栏出现「🎙 语音」。首次点击会请求麦克风权限；授权后回到键盘再次点击开始录音。录音时显示「■ 停止」「✕ 取消」，模式标识和收起仍可用。
+3. 点「停止」完成尾帧处理后交付一次：普通模式沿原有输入路径上屏，密信模式只追加到内存草稿并刷新预览，仍需用户主动点「加密 ↑」才会生成并提交 MJA1. 密文。点「取消」不改草稿。
+4. 缺模型、拒绝权限、麦克风被占用、锁屏、敏感框、密码框、组词未选词、读信或切换输入框时，语音入口不会启动或会安全取消，手动输入始终可用。
+
+模型包清单与校验规则见 [语音模型说明](VOICE-MODEL-NOTICE.md)，本地打包脚本为 `tools/make_voice_model_zip.py`。语音模块与键盘的接口见 [开发接口](docs/interfaces.md)。
 
 ## 开发路线
 
@@ -187,7 +199,9 @@ Windows 下设置 JAVA_HOME 指向 JDK 17 或更高版本，安装 Python 3。MI
 - 下载 [Trime ARM64 APK](https://github.com/osfans/trime/releases/download/v3.3.13/com.osfans.trime-v3.3.13-0-gb5cad1a4-arm64-v8a-release.apk) 并命名为 trime.apk。使用其原版 ARM64 运行库与 Rime 配置。[对应源代码和编译说明](https://github.com/osfans/trime/tree/v3.3.13)。
 - 下载 [Bouncy Castle 1.87](https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87.jar) 和 [rime_api.h](https://raw.githubusercontent.com/rime/librime/master/src/rime_api.h)。
 - 将 [公开词表仓库](https://github.com/tcmygg/Mijian-IME-Public/tree/90d495b40c67ec1ad589a5bac90227c41e5d6f3a) 检出到 words/，固定提交 90d495b40c67ec1ad589a5bac90227c41e5d6f3a。只使用四份词表与许可说明。
-- 设置 MJ_KEYSTORE 指向自己的单密钥签名库，MJ_PASSWORD 为签名库密码。回到本仓库运行 `python build.py`。
+- 语音测试版另需把 [sherpa-onnx 1.12.13 静态链接 onnxruntime 的 Android AAR](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.12.13) 与 Kotlin stdlib 1.9.24 放入 `vendor/`，许可文本放入 `vendor/licenses/`（APACHE-2.0.txt、ONNXRUNTIME-MIT.txt）。`build.py` 显式纳入 `*.java` 与 `voice/*.java`、AAR 的 classes.jar、Kotlin 运行时及 ARM64 JNI 库，并先清空 build 目录避免残留混入 APK。
+- 设置 MJ_KEYSTORE 指向自己的单密钥签名库，MJ_PASSWORD 为签名库密码。回到本仓库运行 `python build.py`，输出 `MiJian-Mobile-1.0.10-voice-test-r3.apk`（r1 `MiJian-Mobile-1.0.10-voice-test.apk` 与 r2 `MiJian-Mobile-1.0.10-voice-test-r2.apk` 均保留不动）。
+- 独立语音测试：先用 javac 把根目录与 `voice/` 源码编译到 `build/test`，再运行 `java -ea -cp build/test fun.mijian.ime.Voice 模型目录 临时目录`。使用假引擎，不需要真机或原生库。
 - 使用安装了 PyCryptodome 的 Python 执行 `python tests/interop.py 桌面源码的desktop_app路径 bcprov的jar路径`，需要 java、javac 在 PATH 中。
 
 不要将签名库、密码、私钥或真实聊天内容提交到仓库。

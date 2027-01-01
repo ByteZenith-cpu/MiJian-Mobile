@@ -19,6 +19,7 @@ public class Demo extends Activity {
     private boolean writing=true;
     private String replyCard;
     private Button writeTab;
+    private Runnable refreshSettings;
     private final String[] incoming={""};
 
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
@@ -190,6 +191,7 @@ public class Demo extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (identity!=null) showSelected();
+        if (refreshSettings!=null) refreshSettings.run();
     }
     private void showSelected() {
         String name=identity.name(replyCard==null ? identity.selected() : replyCard);
@@ -433,10 +435,15 @@ public class Demo extends Activity {
             .setNegativeButton("取消",null).setPositiveButton("清空",(a,b)->{
                 getSharedPreferences("learned",0).edit().clear().apply(); tip("已清空");
             }).show()).setText("›");
+        LinearLayout offline=section(page,"离线语音");
+        text(offline,"APK 不含模型权重。用本地 ZIP 导入后，键盘工具栏出现语音入口；全程不联网。",12,muted);
+        TextView modelStatus=linkRow(offline,"语音模型管理",()->startActivity(new Intent(this,VoiceModelActivity.class)));
+        sync.add(()->modelStatus.setText(fun.mijian.ime.voice.ModelStore.shared(this).statusShort()+"  ›"));
         SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->sync.forEach(Runnable::run);
         sync.forEach(Runnable::run);
+        refreshSettings=()->sync.forEach(Runnable::run);
         prefs.registerOnSharedPreferenceChangeListener(listener);
-        dialog.setOnDismissListener(d->prefs.unregisterOnSharedPreferenceChangeListener(listener));
+        dialog.setOnDismissListener(d->{ prefs.unregisterOnSharedPreferenceChangeListener(listener); refreshSettings=null; });
         dialog.setContentView(root);
         Window w=dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));

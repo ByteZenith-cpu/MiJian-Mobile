@@ -1,4 +1,9 @@
 -keep class fun.mijian.ime.** { *; }
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+-dontwarn kotlin.**
+-dontwarn org.jetbrains.annotations.**
+-dontwarn org.intellij.lang.annotations.**
 -dontwarn org.bouncycastle.**
 -dontwarn javax.naming.**
 -dontwarn java.lang.management.**

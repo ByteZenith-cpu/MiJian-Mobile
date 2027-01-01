@@ -10,6 +10,24 @@
 - DictionaryActivity 不对外导出。用户明确保存或导入才写应用私有 custom_words/tsv 偏好。与 learned、联系人、密钥隔离，不从正文学习。Panel.reset 读取快照，非敏感中文候选中按原始编码完全匹配，排在系统候选之前，经 Target.insert 分流，不进入普通学习。无新增权限。
 - CustomWords.entry 规范为小写英文字母编码（1–48）及词条（1–64 个码点，不含控制符）。同码可有多词，手工添加或编辑的排前。UTF-8 TXT/TSV 每行「编码 + 制表符或空格 + 词条」，如 `zxy 张小艺`。支持 BOM、空行、# 注释及汉字在前的反向列。导出统一制表符。导入上限 2 MB，合并后最多 5000 条；完整校验后去重合并，失败保留原表。导出是明文，文件位置由用户选择。
 
+## 1.0.10 离线语音增量接口（测试版）
+
+以下接口只在本地测试包 `MiJian-Mobile-1.0.10-voice-test-r3.apk`（前两轮为 `MiJian-Mobile-1.0.10-voice-test-r2.apk` 与 `MiJian-Mobile-1.0.10-voice-test.apk`）中提供，未合入正式发布。APK 不含模型权重，无 INTERNET 权限，不新增后台服务。
+
+| 任务 | 实现 | 调用方向与边界 |
+|---|---|---|
+| 会话门控与主线程复核 | [VoiceHost.java](../VoiceHost.java) | 纯 Java，实现 VoiceCallback；绑定会话号、输入框代次、模式、模型版本和 VoiceTarget 实例，最终回调经 `VoiceSession.accepts` 全量复核后才交付一次 |
+| 宿主只读环境 | [VoiceEnvironment.java](../VoiceEnvironment.java)、[VoiceTarget.java](../VoiceTarget.java) | Keyboard 只向语音模块暴露可见性、输入就绪、锁屏、权限与代次；SecureBar 只暴露允许输入、模式、状态刷新和 `insert(String)` |
+| 语音状态机与假引擎 | [voice/VoiceController.java](../voice/VoiceController.java)、[voice/VoiceEngine.java](../voice/VoiceEngine.java) | 只接收 start/stop/cancel/destroy，经 VoiceDispatcher 回主线程；只输出状态、最终文本和不含正文的错误码 |
+| 录音与原生适配 | [voice/AndroidRecorder.java](../voice/AndroidRecorder.java)、[voice/SherpaEngine.java](../voice/SherpaEngine.java)、[voice/VoiceRuntime.java](../voice/VoiceRuntime.java) | 16 kHz 单声道 PCM16，后台串行采集与推理；仅在语音会话内加载运行库与模型 |
+| 模型包校验与原子切换 | [voice/ModelManifest.java](../voice/ModelManifest.java)、[voice/ModelArchive.java](../voice/ModelArchive.java)、[voice/ModelStore.java](../voice/ModelStore.java) | 应用内预置可信 SHA-256 清单，导入/删除/识别互斥，成功后原子切换 |
+| 权限与模型管理界面 | [VoicePermissionActivity.java](../VoicePermissionActivity.java)、[VoiceModelActivity.java](../VoiceModelActivity.java)、[Demo.java](../Demo.java) | 均非导出；复用 DictionaryActivity 的 ACTION_OPEN_DOCUMENT 方式选择本地 ZIP |
+
+- SecureBar 工具栏在普通与密信模式均增加「🎙 语音」入口，录音时改为「■ 停止」「✕ 取消」，仍保留模式标识与收起。Panel 新增只读 `allowVoice()`，复用敏感框、密码、组词与展开候选判断；组词时提示先选词并保留拼写。
+- 敏感框、密码、无有效编辑器、锁屏、读信、组词或候选展开时禁止启动。录音及收尾期间 `checkClipboard` 跳过自动读信；手动读信、模式切换、收起、切换键盘、视图移除、reset、finish 先同步 `VoiceHost.invalidate()` 或 `cancel()`。
+- 普通模式最终文本只走一次 `SecureBar.insert(String)` → `editor.insert`；密信模式只追加内存 draft 并刷新本地预览，不提交宿主、不写 setComposingText、剪贴板、日志、偏好或学习词库。加密仍由用户点击原「加密 ↑」按钮，经 `Mail.send` 成功后提交 MJA1.。
+- 错误只以 `VoiceCodes` 整数码向上传递（NO_MODEL、BUSY、UNSUPPORTED_ABI、ENGINE_FAILED、PERMISSION_DENIED、RECORDER_FAILED、DECODE_FAILED、CANCELLED 等），不含识别正文；`onFinal` 交付前 `VoiceSession.claim` 保证重复与旧会话回调被丢弃。
+
 ## 1.0.4 至 1.0.9 接口变更
 
 | 引入版本 | 调用入口和行为 | 回归重点 |
@@ -48,6 +66,9 @@
 | 联系人姓名与记忆 | [NameHints.java](../NameHints.java) | 只给当前候选栏提供建议，不修改收件人 |
 | 身份和密笺通讯录 | [Identity.java](../Identity.java) | 管理本机密钥、名片与选择状态 |
 | 消息编解码 | [Mail.java](../Mail.java) | 纯 Java，依赖 Bouncy Castle，支持独立运行互通测试 |
+| 离线语音会话 | [VoiceHost.java](../VoiceHost.java)、[voice/](../voice/) | 独立包，只接收启动/停止/取消/销毁，不持有 InputConnection、草稿、收件人、密钥或学习接口 |
+| 语音模型管理 | [VoiceModelActivity.java](../VoiceModelActivity.java)、[voice/ModelStore.java](../voice/ModelStore.java) | 应用私有目录暂存、校验、原子切换；系统文件选择器只读用户选定的本地 ZIP |
+| 麦克风授权 | [VoicePermissionActivity.java](../VoicePermissionActivity.java) | 非导出 Activity，显式启动，仅申请 RECORD_AUDIO |
 
 ## 输入与收发
 
@@ -58,6 +79,20 @@ Demo.checkUpdates() 由首页「检查更新」触发，通过 ACTION_VIEW 交�
 3. SecureBar.encrypt 要求收件人、已完成选词及非空正文。Mail.send 成功后把整条密文交给宿主。提交失败保留草稿。不要将密信正文传给 setComposingText、commitText、日志或学习词库。
 4. SecureBar.watch 在键盘可见时监听剪贴板，typing.autoRead 默认开启。手动读信始终可用。仅使用第一项文本，经 Mail.read 认证后显示。已有草稿时禁止快捷回复。
 5. onFinishInputView 调用 finish 清空输入、候选和本次姓名索引。界面重新创建时禁止自动恢复密信明文。
+
+## 语音会话与模型包
+
+1. Keyboard.onCreate 建立唯一 VoiceHost 与 VoiceController（VoiceRuntime.create），onStartInputView、视图重建、onFinishInputView、窗口隐藏、熄屏和 onDestroy 递增 inputGeneration 并销毁或取消会话；重建输入视图按 VoiceTarget 实例身份失效。
+2. VoiceHost.start 在主线程检查 controller 空闲、窗口可见、输入就绪、非锁屏、`voiceInputAllowed()`、模型就绪和麦克风授权。缺模型提示「密笺 → 键盘设置 → 离线语音 → 语音模型管理」；未授权则显式启动非导出 VoicePermissionActivity，首次授权后提示回到键盘再次点击，不跨窗口自动录音。模型或控制器忙时返回 BUSY/NO_MODEL。
+3. 通过 `ModelStore.tryAcquire()` 占位后绑定会话；VoiceController 在后台串行线程准备 SherpaEngine 与 AndroidRecorder，按空闲 → 准备 → 录音 → 收尾 → 空闲/失败推进状态。`stop()` 结束采集并做尾帧解码，`cancel()` 与生命周期中断一律丢弃结果。先同步失效会话，再停止采集、解除阻塞并释放 AudioRecord、识别流、识别器、线程任务和 UI 回调。
+   - 模型加载在控制器锁之外进行；随后在同一把锁内原子判定「已取消／已销毁／非准备态 → 不启动录音器」并调用 `start()`，因此 `e.open()` 期间取消的会话不会启动麦克风；取消与启动并发时，要么取消先于闸门（不启动），要么停止紧随启动（不读取、不交付）。`stop()` 对收尾/取消态幂等。
+   - `AndroidRecorder.stop()` 解除 `read()` 阻塞并使其返回 -1：正常停止时**保留已喂入引擎的音频**并进入尾帧解码，取消/销毁时丢弃结果，无停止请求的 -1 才报 `RECORDER_FAILED`。`AndroidRecorder.stop()` 不与 `start()`/`release()` 争同一把锁，主线程不等待模型加载或原生释放。
+   - `VoiceController.setReleaseHook` 携带会话号，在引擎与录音器释放完成后向主线程投递 `ReleaseHook.onReleased(session)`；`VoiceHost` 的 `ModelStore` 占位锁保持到该回调，取消/销毁不提前释放，避免导入与识别并发。迟到的旧会话释放钩子不会释放新会话的占位锁。
+   - 启动闸门被拒（模型加载期间取消或停止）时 `run()` 不再提前 `return`，而是跳过录音与收尾后走统一尾部。所有退出路径（闸门被拒、取消、销毁、故障、正常完成）都在后台释放完两个原生持有者之后投递一次 `IDLE`，且仅当 `session` 仍属于该 worker 时发送；`VoiceHost.onState` 对 `IDLE` 也用 `VoiceSession.matches` 复核。旧回调因此不会把新会话置为空闲、不会提前恢复自动读信或释放新会话的占位锁。工具栏据此退回普通态，`checkClipboard` 的 `voice.active()` 门控同时解除。
+4. SherpaEngine 使用官方 `OnlineRecognizer`/`OnlineStream` Java API，`OnlineStream.acceptWaveform(float[], int)` 第二参数是采样率而非样本数。上游实测：停止后仅 `inputFinished()` 会丢尾字，需在 inputFinished 之后补 ≥0.5 s 尾端静音再解码；模型需 `model.int8.onnx` 与 `tokens.txt`，不依赖 bbpe.model。引擎调试输出关闭。
+5. 模型 ZIP 只允许固定文件名 `model.int8.onnx`、`tokens.txt`、`model.id`；拒绝路径穿越、重复项、未知项、目录项、异常压缩比、超单项与超总量解压（MAX_ARCHIVE/MAX_TOTAL 均 40 MiB）。按实际读入字节核对应用内预置 SHA-256 与大小，ZIP 自带摘要不参与信任。校验成功后在应用私有 `filesDir/voice` 原子切换；取消、异常、空间不足或中断保留上一个可用模型并清理暂存。飞行模式下可导入本地文件，无广泛存储权限，不长期保留 URI 授权。
+6. VoiceHost.onFinal 回到主线程，复核会话号、键盘实例、输入框代次、模式、模型版本、窗口、锁屏和允许输入，再由 `VoiceSession.claim` 保证只交付一次；空结果、旧回调、重复回调全部丢弃。语音取消不动已有草稿；切换输入框、退出或熄屏沿用原有草稿清理规则。
+7. `VoiceDelivery.java` 是 `SecureBar.insert(String)` 的纯 Java 路由核心：普通模式只调用宿主 `insert`（`InputConnection.commitText`），密信模式只追加内存 `draft`；不经过宿主组合文本、剪贴板、`NameHints` 学习、日志或候选链路。JVM 测试用同一路由核心与可观测接收器驱动 `VoiceHost.onFinal` 的实际交付路径，并以普通模式作阳性对照。
 
 ## 消息格式与异常
 
